@@ -22,8 +22,8 @@ test('Chart renders all ports and the side list navigates', async ({ page }) => 
   const errors = await open(page, 'chart');
   await expect(page.locator('.w-label')).toHaveCount(12, { timeout: 15000 });
   await page.locator('.w-label[data-module="helm"]').click({ force: true }); // labels drift with the camera
-  await expect(page.locator('details.cm[data-mod="helm"]')).toHaveAttribute('open', '');
-  await page.locator('details.cm[data-mod="helm"] a').first().click();
+  await expect(page.locator('details.cmod[data-mod="helm"]')).toHaveAttribute('open', '');
+  await page.locator('details.cmod[data-mod="helm"] a').first().click();
   await expect(page.locator('.learn h1')).toHaveText(byId['chart-anatomy'].title, { timeout: 20000 }); // CI renders WebGL in software
   expect(errors).toEqual([]);
 });

@@ -88,5 +88,8 @@ Live at **https://shreyasrkarthik.github.io/devops-dojo/** (Settings â†’ Pages â
 - The simulator models the behaviors these lessons teach. It isn't a full Kubernetes implementation, so for anything it doesn't model, the KIND path is the source of truth.
 - The Helm renderer supports the Go-template and Sprig functions real charts use most. Unsupported functions fail with Helm's own error text.
 - The Terraform "plan" is structural (references, variables, validation, providers, for_each expansion). `terraform validate` and the KIND workflow cover real provider behavior.
+- The 3D world is drawn live in your browser from code (three.js), not from photo-real model files. It keeps the page to one ~1.5 MB file that works offline. On slow GPUs it lowers its own quality automatically.
+- There is no shared leaderboard. GitHub Pages has no server, so ranks, crates and pearls are yours alone.
+- The Pilot is scripted: it matches your error to a guiding question. It is not an AI chat.
 
 License: MIT

@@ -175,12 +175,14 @@ function renderChartSide() {
   if (!side) return;
   side.innerHTML = MODULES.map((m, i) => {
     const { ls, done } = modStats(m);
-    return `<details class="cm ${m.id === 'incidents' ? 'storm' : ''}" ${m.id === S.chartModule ? 'open' : ''} data-mod="${m.id}">
+    return `<details class="cmod ${m.id === 'incidents' ? 'storm' : ''}" ${m.id === S.chartModule ? 'open' : ''} data-mod="${m.id}">
       <summary><span class="mn">${i + 1}</span><span class="mt">${esc(m.title)}</span><span class="mc">${done}/${ls.length}</span></summary>
       <p>${esc(m.blurb)}</p>
       <ol>${ls.map((l) => `<li data-st="${P().lessons[l.id]?.status || ''}"><a href="#${l.id}"><span class="dot"></span>${esc(l.title)}</a> <em>${l.xp} XP</em></li>`).join('')}</ol></details>`;
   }).join('');
-  side.querySelector('details[open]')?.scrollIntoView({ block: 'nearest' });
+  // desktop: the side list scrolls on its own. Phones: the whole page scrolls, so never jump past the 3D chart
+  const open = side.querySelector('details[open]');
+  if (open && !matchMedia('(max-width: 900px)').matches) side.scrollTop = open.offsetTop - side.offsetTop - 8;
 }
 
 // ---------------- ORDERS ----------------
@@ -322,6 +324,7 @@ function renderPilot() {
   const h = pilotHint(S.lesson, S.result, S.hintLevel);
   const canMore = S.result && !h.done && S.hintLevel < 2;
   el.classList.toggle('min', S.pilotMin ?? !S.result);
+  el.classList.toggle('hint', !!S.result && !h.done);
   el.innerHTML = `<button class="pface" data-act="pilot-min" aria-label="Toggle the Pilot">${pilotPortrait(52)}</button><div class="pbody"><b>The Pilot</b><div class="pmsg">${md(h.text)}</div>
     <div class="pbtns">${canMore ? `<button class="link" data-act="hint">${S.hintLevel === 0 ? 'Give me a nudge' : 'Where exactly?'}</button>` : ''}<button class="link" data-act="pilot-min">Hide</button></div></div>`;
 }
@@ -396,7 +399,7 @@ async function run() {
   try {
     const files = editor.all();
     const r = await grade(l, files);
-    S.result = r; S.hintLevel = 0; S.pilotMin = r.passed ? S.pilotMin : false;
+    S.result = r; S.hintLevel = 0; S.pilotMin = r.passed || matchMedia('(max-width: 900px)').matches ? (S.pilotMin ?? true) : false;
     editor.diagnose(r.errors || []);
     const prev = P().lessons[l.id] || {};
     const changed = Object.fromEntries(Object.entries(files).filter(([k, v]) => l.files[k] !== v));

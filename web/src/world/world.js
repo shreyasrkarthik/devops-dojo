@@ -54,9 +54,12 @@ export class World {
     stats.worlds++;
     this.host = host;
     const mobile = matchMedia('(max-width: 900px)').matches;
-    this.quality = quality || (mobile ? 'low' : 'high');
+    this.quality = quality || (mobile || navigator.webdriver ? 'low' : 'high');
+    // frame cap: 30 fps on low quality (phones, weak laptops), 15 fps under test automation
+    this.frameMs = navigator.webdriver ? 66 : this.quality === 'low' ? 33 : 0;
+    this.lastFrame = 0;
     this.renderer = new THREE.WebGLRenderer({ antialias: this.quality === 'high', powerPreference: 'high-performance', preserveDrawingBuffer: false });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, this.quality === 'high' ? 2 : 1.25));
+    this.renderer.setPixelRatio(navigator.webdriver ? 0.6 : Math.min(devicePixelRatio || 1, this.quality === 'high' ? 2 : 1.25));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = mood === 'storm' ? 0.9 : 0.42;
     this.renderer.shadowMap.enabled = this.quality === 'high';
@@ -126,8 +129,8 @@ export class World {
       });
       this.water.material.uniforms.size.value = storm ? 2 : 4;
     } else {
-      normals.repeat.set(220, 220);
-      this.water = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshStandardMaterial({ color: storm ? 0x07141c : 0x0b2a3b, roughness: 0.18, metalness: 0.6, normalMap: normals, normalScale: new THREE.Vector2(0.6, 0.6) }));
+      normals.repeat.set(70, 70);
+      this.water = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshStandardMaterial({ color: storm ? 0x07141c : 0x0b2a3b, roughness: 0.28, metalness: 0.55, normalMap: normals, normalScale: new THREE.Vector2(0.22, 0.22) }));
     }
     this.water.rotation.x = -Math.PI / 2;
     this.water.position.y = -2.2;
@@ -183,7 +186,7 @@ export class World {
     this.renderer.shadowMap.enabled = false;
     if (this.water?.material?.uniforms) {
       const normals = this.water.material.uniforms.normalSampler.value;
-      normals.repeat.set(220, 220);
+      normals.repeat.set(70, 70);
       const cheap = new THREE.Mesh(this.water.geometry, new THREE.MeshStandardMaterial({ color: this.mood === 'storm' ? 0x07141c : 0x0b2a3b, roughness: 0.18, metalness: 0.6, normalMap: normals, normalScale: new THREE.Vector2(0.6, 0.6) }));
       cheap.rotation.copy(this.water.rotation); cheap.position.copy(this.water.position);
       this.scene.remove(this.water); this.water.material.dispose();
@@ -216,7 +219,10 @@ export class World {
   loop() {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.loop);
-    if (!this.visible || document.hidden) return;
+    if (!this.visible || document.hidden || (this.pausable && document.querySelector('#modal:not([hidden])'))) return;
+    const now = performance.now();
+    if (this.frameMs && now - this.lastFrame < this.frameMs) return;
+    this.lastFrame = now;
     const raw = this.clock.getDelta();
     const dt = Math.min(raw, 0.05);
     this.adapt(raw);
@@ -245,6 +251,7 @@ export class World {
 /** Home: a working container port at dusk. progress 0..1 loads the ships. */
 export function portScene(host, { progress = 0 } = {}) {
   const w = new World(host);
+  w.pausable = true;
   const s = w.scene;
   const quay = makeQuay(260); quay.position.set(0, 0, -10); s.add(quay);
   const ships = [
@@ -284,12 +291,18 @@ export function portScene(host, { progress = 0 } = {}) {
 /** Sea chart: one island (port of call) per module along a route. onPick(moduleId). */
 export function chartScene(host, { modules, current, onPick }) {
   const w = new World(host);
+  w.pausable = true;
   const s = w.scene;
   const pts = [];
   const islands = [];
+  // snake layout: 4 ports per row on wide screens, 2 on portrait phones
+  const cols = (host.clientWidth || 1) / (host.clientHeight || 1) < 1.15 ? 2 : 4;
+  const rows = Math.ceil(modules.length / cols);
+  const SX = cols === 2 ? 120 : 100, SZ = 95;
+  const W = (cols - 1) * SX, D = (rows - 1) * SZ;
   modules.forEach((m, i) => {
-    const row = Math.floor(i / 4), col = row % 2 ? 3 - (i % 4) : i % 4;
-    const p = new THREE.Vector3(-150 + col * 100, 0, -130 + row * 95);
+    const row = Math.floor(i / cols), col = row % 2 ? cols - 1 - (i % cols) : i % cols;
+    const p = new THREE.Vector3(-W / 2 + col * SX, 0, -D / 2 + row * SZ);
     pts.push(p.clone().setY(-1.5));
     const isl = makeIsland(i + 3, 13 + (i % 3) * 2);
     isl.position.copy(p);
@@ -302,9 +315,10 @@ export function chartScene(host, { modules, current, onPick }) {
     s.add(lh);
     isl.userData = { moduleId: m.id };
     islands.push({ isl, lh, m });
-    const lbl = w.label(`${i + 1} · ${m.title}`, new THREE.Vector3(p.x, 18, p.z), m.done === m.total && m.total ? 'done' : m.id === current ? 'current' : '');
+    const lbl = w.label(cols === 2 ? `${i + 1}` : `${i + 1} · ${m.title}`, new THREE.Vector3(p.x, 18, p.z), `${m.done === m.total && m.total ? 'done' : m.id === current ? 'current' : ''} ${cols === 2 ? 'num' : ''}`);
+    lbl.element.title = m.title;
     lbl.element.dataset.module = m.id;
-    lbl.element.insertAdjacentHTML('beforeend', `<small>${m.done}/${m.total}</small>`);
+    if (cols !== 2) lbl.element.insertAdjacentHTML('beforeend', `<small>${m.done}/${m.total}</small>`);
     lbl.element.addEventListener('click', () => onPick?.(m.id));
   });
   // sea lane
@@ -317,9 +331,20 @@ export function chartScene(host, { modules, current, onPick }) {
   ship.scale.setScalar(0.7);
   s.add(ship);
   const u0 = ci / Math.max(1, modules.length - 1);
-  const fit = () => { const d = 330 * Math.max(1, 1.7 / Math.max(w.camera.aspect, 0.3)); w.camera.position.set(0, d * 0.88, d * 0.78); };
+  // fit the whole route for any screen shape (vertical fov 42deg).
+  // Wide screens: 55deg view. Portrait phones: nearly top-down so the nearest row isn't blown up,
+  // with extra room at the top for the page title.
+  const tall = cols === 2, aimZ = tall ? -28 : 0;
+  const fit = () => {
+    const k = 1 / Math.tan(THREE.MathUtils.degToRad(21));
+    const d = tall
+      ? Math.max(((D + 200) / 2) * k, ((W + 150) / 2 / Math.max(w.camera.aspect, 0.3)) * k)
+      : Math.max(((D + 110) / 2) * 0.82 * k, ((W + 140) / 2 / Math.max(w.camera.aspect, 0.3)) * k);
+    if (tall) w.camera.position.set(0, d * 0.97, aimZ + d * 0.24);
+    else w.camera.position.set(0, d * 0.82, d * 0.57);
+  };
   fit();
-  w.camera.lookAt(0, 0, -10);
+  w.camera.lookAt(0, 0, aimZ);
   w.onFrame((t) => {
     const u = Math.min(1, u0 + 0.012 * Math.sin(t * 0.6));
     const p = curve.getPointAt(Math.max(0, u)), q = curve.getPointAt(Math.min(1, Math.max(0, u) + 0.004));
@@ -327,8 +352,8 @@ export function chartScene(host, { modules, current, onPick }) {
     ship.lookAt(q.x, -0.5, q.z); ship.rotateY(-Math.PI / 2);
     islands.forEach(({ lh }, i) => { lh.userData.beam.rotation.y = t * 0.8 + i; });
     fit();
-    w.camera.position.x = Math.sin(t * 0.07) * 24;
-    w.camera.lookAt(0, 0, -10);
+    w.camera.position.x = Math.sin(t * 0.07) * (tall ? 8 : 24);
+    w.camera.lookAt(0, 0, aimZ);
   });
   // click islands
   const ray = new THREE.Raycaster();
@@ -391,6 +416,7 @@ export function crateScene(host, { rarity = 'common', onOpened } = {}) {
 /** Storm banner for boss fights: dark sea, rain, lightning, a ship in trouble. */
 export function stormScene(host) {
   const w = new World(host, { mood: 'storm' });
+  w.pausable = true;
   const s = w.scene;
   const ship = makeShip({ length: 70, beam: 12, load: 0.8, seed: 13 });
   ship.position.set(0, 0, 0); s.add(ship);

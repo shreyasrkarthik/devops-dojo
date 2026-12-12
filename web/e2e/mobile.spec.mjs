@@ -11,7 +11,7 @@ test('mobile: bottom nav sits at the bottom; home has no overflow', async ({ pag
   await noOverflow(page);
 });
 
-test('mobile: lesson panes switch, run works, Pilot opens after a run', async ({ page }) => {
+test('mobile: lesson panes switch, run works, Pilot signals a hint without covering results', async ({ page }) => {
   const errors = await open(page, 'services');
   await expect(page.locator('.learn')).toBeVisible();
   await page.locator('.panes [data-pane=code]').click();
@@ -19,7 +19,10 @@ test('mobile: lesson panes switch, run works, Pilot opens after a run', async ({
   await page.getByRole('button', { name: 'Run checks' }).click();
   await expect(page.locator('.out')).toBeVisible();
   await expect(page.locator('.checks li').first()).toBeVisible();
-  await expect(page.locator('#pilot')).not.toHaveClass(/min/);
+  await expect(page.locator('#pilot')).toHaveClass(/min/);
+  await expect(page.locator('#pilot')).toHaveClass(/hint/);
+  await page.locator('#pilot .pface').click();
+  await expect(page.locator('#pilot .pmsg')).toBeVisible();
   await noOverflow(page);
   expect(errors).toEqual([]);
 });
@@ -30,4 +33,19 @@ test('mobile: lesson drawer opens and closes', async ({ page }) => {
   await expect(page.locator('#drawer')).toBeInViewport();
   await page.locator('#drawer a[href="#cluster"]').click();
   await expect(page.locator('.learn h1')).toContainText('cluster');
+});
+
+test('mobile: the 3D chart shows all 12 ports inside the map and does not jump the page', async ({ page }) => {
+  await open(page, 'chart');
+  await expect(page.locator('.w-label')).toHaveCount(12, { timeout: 20000 });
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  const box = await page.locator('#chart3d').boundingBox();
+  for (const l of await page.locator('.w-label').all()) {
+    const b = await l.boundingBox();
+    expect(b.y).toBeGreaterThanOrEqual(box.y - 1);
+    expect(b.y + b.height).toBeLessThanOrEqual(box.y + box.height + 1);
+    expect(b.x).toBeGreaterThanOrEqual(box.x - 1);
+    expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width + 1);
+  }
 });

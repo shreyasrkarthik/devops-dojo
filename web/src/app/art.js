@@ -18,9 +18,9 @@ export function insignia(index, size = 34) {
 }
 
 /** The Pilot: an original character, a harbor pilot in a cap and pea coat. */
-export const pilotPortrait = (size = 64) => `<svg width="${size}" height="${size}" viewBox="0 0 120 120" aria-hidden="true">
-  <defs><linearGradient id="pbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a4c"/><stop offset="1" stop-color="#3b2a4a"/></linearGradient></defs>
-  <circle cx="60" cy="60" r="58" fill="url(#pbg)"/>
+export const pilotPortrait = (size = 64) => { const id = `pbg${++uid}`; return `<svg width="${size}" height="${size}" viewBox="0 0 120 120" aria-hidden="true">
+  <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a4c"/><stop offset="1" stop-color="#3b2a4a"/></linearGradient></defs>
+  <circle cx="60" cy="60" r="58" fill="url(#${id})"/>
   <path d="M18 120 Q22 86 60 84 Q98 86 102 120Z" fill="#14324a"/>
   <path d="M48 86 L60 100 L72 86" fill="#e9eef2"/>
   <circle cx="51" cy="98" r="2.4" fill="#d4a55c"/><circle cx="69" cy="98" r="2.4" fill="#d4a55c"/>
@@ -33,7 +33,7 @@ export const pilotPortrait = (size = 64) => `<svg width="${size}" height="${size
   <rect x="26" y="38" width="68" height="8" rx="4" fill="#0a1a26"/>
   <path d="M34 46 Q60 54 86 46" stroke="#091520" stroke-width="5" fill="none"/>
   <circle cx="60" cy="31" r="6" fill="#d4a55c"/><path d="M60 26 v10 M55 31 h10" stroke="#0f2738" stroke-width="2"/>
-</svg>`;
+</svg>`; };
 
 export function crateIcon(rarity = 'common', size = 56) {
   const strap = rarity === 'epic' ? '#ffc14d' : rarity === 'rare' ? '#2ec4b6' : '#9aa7b1';
@@ -47,7 +47,9 @@ export function crateIcon(rarity = 'common', size = 56) {
   </svg>`;
 }
 
-export const pearlIcon = (size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 20 20" aria-hidden="true"><defs><radialGradient id="pg" cx=".35" cy=".35" r=".7"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#dfe8ee"/><stop offset="1" stop-color="#9fb2c0"/></radialGradient></defs><circle cx="10" cy="10" r="8" fill="url(#pg)"/></svg>`;
+let uid = 0;
+// each icon gets its own gradient id: a shared id breaks when the first copy is display:none
+export const pearlIcon = (size = 18) => { const id = `pg${++uid}`; return `<svg width="${size}" height="${size}" viewBox="0 0 20 20" aria-hidden="true"><defs><radialGradient id="${id}" cx=".35" cy=".35" r=".7"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#dfe8ee"/><stop offset="1" stop-color="#9fb2c0"/></radialGradient></defs><circle cx="10" cy="10" r="8" fill="url(#${id})"/></svg>`; };
 
 export const itemIcon = (item, size = 40) => item === 'spyglass'
   ? `<svg width="${size}" height="${size}" viewBox="0 0 48 48" aria-hidden="true"><g transform="rotate(-35 24 24)"><rect x="4" y="19" width="14" height="10" rx="2" fill="#d4a55c"/><rect x="17" y="18" width="12" height="12" rx="2" fill="#a87b3a"/><rect x="28" y="16" width="16" height="16" rx="3" fill="#d4a55c"/><circle cx="44" cy="24" r="6" fill="#2ec4b6" stroke="#a87b3a" stroke-width="2"/></g></svg>`

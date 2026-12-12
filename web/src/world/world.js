@@ -165,6 +165,33 @@ export class World {
     this.onFrame((t, dt) => { if (this.water.material.uniforms?.time) this.water.material.uniforms.time.value += dt * 1.6; else normals.offset.x += dt * 0.01; });
   }
 
+  /** Adaptive quality: if frames are slow (weak GPU / software rendering), drop the expensive bits. */
+  adapt(raw) {
+    if (this.degraded || this.quality !== 'high') return;
+    this.samples = (this.samples || []);
+    this.samples.push(raw);
+    if (this.samples.length < 20) return;
+    const avg = this.samples.slice(5).reduce((a, b) => a + b, 0) / (this.samples.length - 5);
+    this.samples = [];
+    if (avg > 0.045) this.degrade();
+  }
+
+  degrade() {
+    this.degraded = true;
+    stats.degraded = (stats.degraded || 0) + 1;
+    this.renderer.setPixelRatio(1);
+    this.renderer.shadowMap.enabled = false;
+    if (this.water?.material?.uniforms) {
+      const normals = this.water.material.uniforms.normalSampler.value;
+      normals.repeat.set(220, 220);
+      const cheap = new THREE.Mesh(this.water.geometry, new THREE.MeshStandardMaterial({ color: this.mood === 'storm' ? 0x07141c : 0x0b2a3b, roughness: 0.18, metalness: 0.6, normalMap: normals, normalScale: new THREE.Vector2(0.6, 0.6) }));
+      cheap.rotation.copy(this.water.rotation); cheap.position.copy(this.water.position);
+      this.scene.remove(this.water); this.water.material.dispose();
+      this.water = cheap; this.scene.add(cheap);
+    }
+    this.resize();
+  }
+
   onFrame(fn) { this.updaters.push(fn); return fn; }
 
   label(text, pos, cls = '') {
@@ -178,6 +205,7 @@ export class World {
   }
 
   resize() {
+    if (this.disposed) return;
     const w = this.host.clientWidth || 1, h = this.host.clientHeight || 1;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -189,7 +217,9 @@ export class World {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.loop);
     if (!this.visible || document.hidden) return;
-    const dt = Math.min(this.clock.getDelta(), 0.05);
+    const raw = this.clock.getDelta();
+    const dt = Math.min(raw, 0.05);
+    this.adapt(raw);
     const t = this.clock.elapsedTime;
     if (!reduceMotion()) for (const f of this.updaters) f(t, dt);
     else if (!this.drewStill) { for (const f of this.updaters) f(4, 0.016); this.drewStill = true; }

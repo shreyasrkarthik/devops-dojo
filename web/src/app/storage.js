@@ -4,10 +4,12 @@
 //    each lesson is one private doc at data/users/<id>/<lessonId>, so progress
 //    follows the learner across devices. Merge rule: newest updatedAt wins.
 
+import { emptyGame } from './game.js';
+
 const KEY = 'devops-dojo:progress:v1';
 
 export function emptyProgress() {
-  return { v: 1, lessons: {}, days: [] };
+  return { v: 1, lessons: {}, days: [], game: emptyGame() };
 }
 
 function readLocal() {
@@ -15,7 +17,7 @@ function readLocal() {
     const raw = localStorage.getItem(KEY);
     if (!raw) return emptyProgress();
     const p = JSON.parse(raw);
-    return { ...emptyProgress(), ...p, lessons: p.lessons || {}, days: p.days || [] };
+    return { ...emptyProgress(), ...p, lessons: p.lessons || {}, days: p.days || [], game: { ...emptyGame(), ...(p.game || {}) } };
   } catch {
     return emptyProgress();
   }
@@ -53,6 +55,8 @@ export function mergeProgress(a, b) {
   const out = { ...a, lessons: { ...a.lessons } };
   for (const [id, l] of Object.entries(b.lessons || {})) out.lessons[id] = mergeLesson(out.lessons[id], l);
   out.days = [...new Set([...(a.days || []), ...(b.days || [])])].sort().slice(-400);
+  const ga = a.game || emptyGame(), gb = b.game || emptyGame();
+  out.game = { ...emptyGame(), ...((gb.updatedAt || 0) > (ga.updatedAt || 0) ? gb : ga) };
   return out;
 }
 
@@ -85,12 +89,22 @@ export class Store {
     this.emit();
   }
 
+  get game() { return this.p.game; }
+
+  patchGame(patch) {
+    this.p.game = { ...this.p.game, ...patch, updatedAt: Date.now() };
+    writeLocal(this.p);
+    if (this.cloud) this.enqueue('_game', this.p.game);
+    this.emit();
+  }
+
   replaceAll(p) {
-    this.p = { ...emptyProgress(), ...p };
+    this.p = { ...emptyProgress(), ...p, game: { ...emptyGame(), ...(p.game || {}) } };
     writeLocal(this.p);
     if (this.cloud) {
       for (const [id, l] of Object.entries(this.p.lessons)) this.enqueue(id, l);
       this.enqueue('_meta', { days: this.p.days, updatedAt: Date.now() });
+      this.enqueue('_game', this.p.game);
     }
     this.emit();
   }
@@ -144,6 +158,7 @@ export class Store {
         if (!d.exists) continue;
         const body = d.data();
         if (d.id === '_meta') remote.days = Array.isArray(body.days) ? body.days : [];
+        else if (d.id === '_game') remote.game = { ...emptyGame(), ...body };
         else remote.lessons[d.id] = body;
       }
       const merged = mergeProgress(this.p, remote);
@@ -155,6 +170,7 @@ export class Store {
         if (!r || JSON.stringify(r) !== JSON.stringify(l)) this.queue.set(id, l);
       }
       if (merged.days.length !== remote.days.length) this.queue.set('_meta', { days: merged.days, updatedAt: Date.now() });
+      if (JSON.stringify(merged.game) !== JSON.stringify(remote.game)) this.queue.set('_game', merged.game);
       this.p = merged;
       writeLocal(this.p);
       this.emit();

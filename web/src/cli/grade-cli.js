@@ -11,7 +11,7 @@ if (!which || !dir) {
 }
 const lesson = LESSONS.find((l) => l.dir === which || l.id === which || l.dir.startsWith(which + '-'));
 if (!lesson) { console.error(`unknown lesson ${which}`); process.exit(2); }
-if (lesson.type === 'quiz') { console.log('This lesson is a quiz — take it in the web app.'); process.exit(0); }
+if (lesson.quiz) { console.log('This lesson is a quiz — take it in the web app.'); process.exit(0); }
 const files = {};
 const walk = (d) => {
   for (const e of fs.readdirSync(d, { withFileTypes: true })) {

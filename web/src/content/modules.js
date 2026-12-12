@@ -1,5 +1,6 @@
 export const MODULES = [
-  { id: 'foundations', title: 'Foundations', icon: '◎', blurb: 'The cluster, the two apps, and your first Pod with resources and probes.' },
+  { id: 'basics', title: 'Zero to Cluster', icon: '⚓', blurb: 'Start here. Computers, containers, images, nodes, clusters, Pods, ReplicaSets, Services and ConfigMaps — from nothing.' },
+  { id: 'foundations', title: 'Foundations', icon: '◎', blurb: 'Hands-on: your first Pod, resources and probes.' },
   { id: 'deployments', title: 'Deployments', icon: '⟳', blurb: 'Replicas, selectors, rolling updates and rollbacks.' },
   { id: 'config', title: 'ConfigMaps & Secrets', icon: '⚙', blurb: 'Configuration as env vars and files, secrets done right.' },
   { id: 'networking', title: 'Services & Ingress', icon: '⇄', blurb: 'How traffic finds your pods — and why it sometimes does not.' },

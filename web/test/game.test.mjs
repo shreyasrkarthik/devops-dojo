@@ -1,0 +1,77 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { rankFor, dailyOrders, onLessonPassed, openCrate, buy, useItem, emptyGame, streak, badges, TAILWIND_MS } from '../src/app/game.js';
+import { pilotHint } from '../src/app/pilot.js';
+
+const lessons = [
+  { id: 'a', module: 'basics', xp: 20, type: 'code', title: 'A' },
+  { id: 'b', module: 'basics', xp: 20, type: 'code', title: 'B' },
+  { id: 'c', module: 'incidents', xp: 40, type: 'boss', title: 'C' },
+];
+const modules = [{ id: 'basics', title: 'Zero' }, { id: 'incidents', title: 'Incidents' }];
+const prog = (lessonsMap = {}) => ({ lessons: lessonsMap, days: [] });
+
+test('ranks', () => {
+  assert.equal(rankFor(0).name, 'Deckhand');
+  assert.equal(rankFor(150).name, 'Bosun');
+  assert.equal(rankFor(99999).name, 'Harbor Master');
+  assert.equal(rankFor(275).pct, 50);
+});
+test('first pass: xp, welcome crate; tailwind doubles; reveal halves', () => {
+  const g = emptyGame();
+  const r = onLessonPassed({ lesson: lessons[0], lessons, modules, progress: prog(), game: g, now: 1000 });
+  assert.equal(r.lessonPatch.xpEarned, 20);
+  assert.ok(r.events.some((e) => e.type === 'crate' && e.crate.rarity === 'common'));
+  const t = onLessonPassed({ lesson: lessons[0], lessons, modules, progress: prog(), game: { ...g, tailwindUntil: 5000 }, now: 1000 });
+  assert.equal(t.lessonPatch.xpEarned, 40);
+  const h = onLessonPassed({ lesson: lessons[0], lessons, modules, progress: prog({ a: { revealed: true } }), game: g, now: 1000 });
+  assert.equal(h.lessonPatch.xpEarned, 10);
+  const s = onLessonPassed({ lesson: lessons[0], lessons, modules, progress: prog({ a: { revealed: true, spyglass: true } }), game: g, now: 1000 });
+  assert.equal(s.lessonPatch.xpEarned, 20);
+});
+test('repeat passes give nothing; module completion gives a rare crate; storms give epic', () => {
+  assert.deepEqual(onLessonPassed({ lesson: lessons[0], lessons, modules, progress: prog({ a: { status: 'passed' } }), game: emptyGame() }).events, [{ type: 'repeat' }]);
+  const r = onLessonPassed({ lesson: lessons[1], lessons, modules, progress: prog({ a: { status: 'passed' } }), game: emptyGame() });
+  assert.ok(r.events.some((e) => e.type === 'crate' && e.crate.rarity === 'rare'));
+  const s = onLessonPassed({ lesson: lessons[2], lessons, modules, progress: prog({ a: { status: 'passed' } }), game: emptyGame() });
+  assert.ok(s.events.some((e) => e.type === 'crate' && e.crate.rarity === 'epic'));
+});
+test('daily order completes once', () => {
+  const now = new Date(2026, 11, 12, 10).getTime();
+  const date = '2026-12-12';
+  const goal = dailyOrders(date)[0].goal;
+  const g = { ...emptyGame(), orders: { date, accepted: 'light', rewarded: false }, xpDays: { [date]: goal - 5 } };
+  const r = onLessonPassed({ lesson: lessons[0], lessons, modules, progress: prog({ b: { status: 'passed' } }), game: g, now });
+  assert.ok(r.events.some((e) => e.type === 'order'));
+  assert.equal(r.gamePatch.orders.rewarded, true);
+});
+test('crates open deterministically; shop and items', () => {
+  const g = { ...emptyGame(), crates: [{ id: 'x1-epic', rarity: 'epic' }] };
+  const a = openCrate(g, 'x1-epic'), b = openCrate(g, 'x1-epic');
+  assert.deepEqual(a.reward, b.reward);
+  assert.ok(a.reward.pearls >= 80 && a.reward.pearls <= 140);
+  assert.equal(a.reward.items.spyglass, 1);
+  assert.equal(a.gamePatch.crates.length, 0);
+  assert.equal(buy({ ...emptyGame(), pearls: 10 }, 'spyglass'), null);
+  assert.equal(buy({ ...emptyGame(), pearls: 100 }, 'tailwind').pearls, 40);
+  const u = useItem({ ...emptyGame(), items: { tailwind: 1 } }, 'tailwind', 1000);
+  assert.equal(u.tailwindUntil, 1000 + TAILWIND_MS);
+  assert.equal(useItem(emptyGame(), 'tailwind'), null);
+});
+test('streak counts consecutive days ending today or yesterday', () => {
+  const t = new Date(2026, 11, 12);
+  assert.equal(streak(['2026-12-10', '2026-12-11', '2026-12-12'], t), 3);
+  assert.equal(streak(['2026-12-10', '2026-12-11'], t), 2);
+  assert.equal(streak(['2026-12-09'], t), 0);
+});
+test('badges are computed from progress', () => {
+  const b = badges({ lessons, modules, progress: prog({ a: { status: 'passed' } }), game: emptyGame() });
+  assert.equal(b.find((x) => x.id === 'first-line').earned, true);
+  assert.equal(b.find((x) => x.id === 'zero').earned, false);
+});
+test('pilot asks a question first, then nudges, never prints solutions', () => {
+  const res = { results: [{ pass: false, msg: 'Selector matches', detail: 'The Deployment "x" is invalid: spec.template.metadata.labels: Invalid value: map[string]string{"app":"o"}: `selector` does not match template `labels`', hint: 'h' }], outputs: {}, errors: [] };
+  assert.match(pilotHint({}, res, 0).text, /side by side/);
+  assert.match(pilotHint({}, res, 1).text, /count their pods/);
+  assert.equal(pilotHint({}, { results: [{ pass: true }], outputs: {} }, 0).done, true);
+});

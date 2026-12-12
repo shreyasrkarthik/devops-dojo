@@ -1,0 +1,8 @@
+export default {
+  quiz: [
+    { q: 'What does "declarative" mean in Kubernetes?', options: ['You type commands in order, like a script', 'You describe the end state you want, and Kubernetes keeps making reality match it', 'You declare variables in YAML', 'You declare which server each program runs on'], answer: 1, explain: 'You say WHAT ("3 copies of v1.4"), not HOW. Kubernetes decides the steps and keeps correcting drift forever.' },
+    { q: 'A machine running one copy of your app dies at 3am. What happens with Kubernetes?', options: ['Nothing until an engineer wakes up', 'Kubernetes notices the copy is gone and starts a replacement on a healthy machine', 'All other copies stop too', 'The cloud provider restarts the machine and that is all'], answer: 1, explain: 'Kubernetes compares desired state (3 copies) with actual state (2) and fixes the difference automatically.' },
+    { q: 'Which of these does Kubernetes NOT do for you?', options: ['Restart crashed copies', 'Compile your Go or Java code', 'Run multiple copies across machines', 'Roll out a new version gradually'], answer: 1, explain: 'Building code and images happens before Kubernetes, usually in CI. Kubernetes runs images that already exist.' },
+    { q: 'What is KIND, which this course uses?', options: ['A managed cloud Kubernetes from Google', 'Kubernetes IN Docker: a real cluster whose "machines" are Docker containers on your laptop', 'A YAML linter', 'A Kubernetes dashboard'], answer: 1, explain: 'KIND runs each Kubernetes node as a Docker container, so you get a real multi-node cluster locally for free.' },
+  ],
+};

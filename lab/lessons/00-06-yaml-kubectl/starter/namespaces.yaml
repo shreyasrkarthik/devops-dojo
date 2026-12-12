@@ -1,0 +1,13 @@
+apiversion: v1
+kind: Namespace
+metadata:
+  name: payments-dev
+labels:
+  team: payments
+apiVersion: v1
+kind: namespace
+metadata:
+  name: payments-prod
+  labels:
+    team: payments
+    tier: 1

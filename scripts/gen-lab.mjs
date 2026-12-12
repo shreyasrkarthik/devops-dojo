@@ -23,12 +23,12 @@ const header = (l) => `#!/usr/bin/env bash
 # ${l.title} — generated from web/src/content/lessons/${l.dir}. Do not edit.
 set -euo pipefail
 : "\${DIR:?set DIR to the folder with your files}"
-export NS="\${NS:-dojo-${l.dir.split('-')[0]}}"
+export NS="\${NS:-dojo-${l.id}}"
 `;
 for (const l of LESSONS) {
   const d = path.join(lab, 'lessons', l.dir);
   write(path.join(d, 'README.md'), `# ${l.title}\n\n> ${l.summary || ''}\n\n${l.theory}\n\n## Task\n\n${l.task}\n\nCheck your work offline: \`make check L=${l.dir}\`${l.local ? `, then \`make apply L=${l.dir} && make verify L=${l.dir}\`` : ''}.\n`);
-  if (l.type === 'quiz') continue;
+  if (l.quiz) continue;
   writeTree(path.join(d, 'starter'), l.files);
   writeTree(path.join(d, 'solution'), l.solution);
   if (!l.local) continue;

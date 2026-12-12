@@ -1,13 +1,16 @@
 # DevOps Dojo ⎈
 
-A hands-on course, in the spirit of boot.dev, that takes a backend engineer (Go/Java) from "I can write a Dockerfile" to confidently shipping services on Kubernetes with Helm and Terraform across **dev → test → prod**.
+**Live: https://shreyasrkarthik.github.io/devops-dojo/**
 
-- **42 lessons in 11 modules.** Each one has theory, then a task you solve by writing real YAML, Helm templates, Terraform or CI pipelines in an in-browser editor.
-- **A cluster simulator that talks like a real one.** Your files go to a simulated 3-node KIND cluster, which answers with real API-server errors (`selector does not match template labels`, `strict decoding error: unknown field…`), pod states (`CreateContainerConfigError`, `ImagePullBackOff`, `OOMKilled`, `Pending`…), events, endpoints, and `curl` through ingress-nginx. Helm charts render with a Go-template engine checked against real `helm template` in CI, and Terraform produces a plan.
-- **Optional real cluster.** Every lesson also exists in [`lab/`](lab/) as files plus `make start / check / apply / verify`, using the same two apps on your own KIND cluster.
-- **Progress, XP, levels and streaks** are saved automatically: to your account when opened as a Claude artifact, otherwise in the browser. There's export/import too.
+A game-like course, in the spirit of boot.dev, that takes a fresh graduate from "what is a container?" to shipping Go and Java services on Kubernetes with Helm and Terraform across **dev → test → prod**.
 
-> Honest scope: a week of focused work makes you *productive and dangerous in a good way*. Expertise still comes from running real systems. The incident lessons get you as close to that as a course can.
+The whole site is a **harbor world**. A live 3D container port at dusk is the home screen, a 3D sea chart is the course map, and storms roll in for the incident lessons. You earn **XP and ranks** (Deckhand → Bosun → Third Mate → First Mate → Captain → Commodore → Harbor Master), take **daily orders**, and open **cargo crates** of pearls and gear (a *Spyglass* to peek at a solution without losing XP, a *Tailwind* for double XP). **The Pilot** guides you with step-by-step hints but never hands you the answer. The lessons themselves are plain, precise Kubernetes.
+
+- **54 lessons in 12 modules**, starting with **Zero to Cluster**: computers, containers, images, nodes, clusters, Pods, ReplicaSets, Deployments, Services, ConfigMaps, namespaces and labels, explained from nothing with diagrams.
+- **A cluster simulator that talks like a real one.** Your YAML goes to a simulated 3-node KIND cluster that answers with real API-server errors, pod statuses (`CreateContainerConfigError`, `ImagePullBackOff`, `OOMKilled`, `Pending`…), events, endpoints and `curl` through ingress-nginx. Helm renders with a Go-template engine checked object-by-object against real `helm template` in CI; Terraform produces a plan.
+- **Optional real cluster.** Every lesson also lives in [`lab/`](lab/) with `make start / check / apply / verify` on your own KIND cluster.
+- **Laptop and phone.** Both are first-class and tested (desktop + Pixel-class viewport).
+- Progress saves automatically: to your account in the Claude-hosted copy, in the browser on GitHub Pages (with export/import).
 
 ## The two apps you'll operate
 
@@ -20,7 +23,8 @@ A hands-on course, in the spirit of boot.dev, that takes a backend engineer (Go/
 
 | Module | Lessons |
 |---|---|
-| **Foundations** | How the cluster really works _(quiz)_ · Your first Pod · Requests, limits & QoS classes · Startup, readiness & liveness probes |
+| **Zero to Cluster** | Why Kubernetes exists _(concept)_ · Processes, VMs and containers _(concept)_ · Images, tags and registries _(concept)_ · Nodes: the machines _(concept)_ · The cluster and its control plane _(concept)_ · YAML, objects and kubectl · Pods: the smallest thing Kubernetes runs _(concept)_ · ReplicaSets: keep N copies alive · Deployments: ReplicaSets that can change _(concept)_ · Services: a stable address for moving pods _(concept)_ · ConfigMaps and Secrets _(concept)_ · Namespaces and labels _(concept)_ · The life of a kubectl apply _(concept)_ |
+| **Foundations** | Your first Pod · Requests, limits & QoS classes · Startup, readiness & liveness probes |
 | **Deployments** | Deployments, ReplicaSets & selectors · Zero-downtime rolling updates · Debug: the Deployment that won't apply _(debug)_ · Rollout scenarios _(quiz)_ |
 | **ConfigMaps & Secrets** | ConfigMaps as environment variables · Config files for the Java ledger · Secrets without fooling yourself · Debug: CreateContainerConfigError _(debug)_ |
 | **Services & Ingress** | Services & endpoints · Ingress with ingress-nginx · Debug: 503 from the ingress _(debug)_ |

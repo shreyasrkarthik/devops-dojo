@@ -13,12 +13,12 @@ const moduleIds = new Set(MODULES.map((m) => m.id));
 for (const lesson of LESSONS) {
   test(`${lesson.dir}: metadata`, () => {
     assert.ok(moduleIds.has(lesson.module), `unknown module ${lesson.module}`);
-    assert.ok(['code', 'debug', 'quiz', 'boss'].includes(lesson.type));
+    assert.ok(['code', 'debug', 'quiz', 'boss', 'concept'].includes(lesson.type));
     assert.ok(lesson.theory.length > 200, 'theory too short');
     assert.ok(lesson.task.length > 20, 'task missing ("## Task" section)');
     assert.ok(lesson.xp > 0);
   });
-  if (lesson.type === 'quiz') {
+  if (lesson.quiz) {
     test(`${lesson.dir}: quiz is well-formed`, () => {
       assert.ok(lesson.quiz?.length >= 3, 'quiz needs ≥3 questions');
       for (const q of lesson.quiz) {

@@ -5,7 +5,6 @@ cd "$(dirname "$0")/.."
 ACTION="${1:?action}"; L="${2:?lesson, e.g. 02-first-pod (see: ls lessons)}"
 LD="lessons/$L"
 [ -d "$LD" ] || { echo "no such lesson: $L (try: ls lessons)"; exit 1; }
-export NS="${NS:-dojo-${L%%-*}}"
 work="$LD/work"
 case "$ACTION" in
   start)

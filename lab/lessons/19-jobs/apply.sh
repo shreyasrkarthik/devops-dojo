@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Jobs that finish (and fail) properly — generated from web/src/content/lessons/19-jobs. Do not edit.
+set -euo pipefail
+: "${DIR:?set DIR to the folder with your files}"
+export NS="${NS:-dojo-19}"
+kubectl create namespace "$NS" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+echo "+ kubectl apply -n \"\$NS\" -f \"\$DIR\""
+kubectl apply -n "$NS" -f "$DIR"

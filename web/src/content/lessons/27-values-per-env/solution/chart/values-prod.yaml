@@ -1,0 +1,10 @@
+env: prod
+replicaCount: 3
+config:
+  logLevel: warn
+resources:
+  requests:
+    cpu: 250m
+    memory: 128Mi
+  limits:
+    memory: 256Mi

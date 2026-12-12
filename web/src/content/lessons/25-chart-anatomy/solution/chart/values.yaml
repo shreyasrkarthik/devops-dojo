@@ -1,0 +1,5 @@
+replicaCount: 2
+
+image:
+  repository: devops-dojo/orders-api
+  tag: ""   # empty → falls back to .Chart.AppVersion

@@ -1,0 +1,14 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ledger-nightly-report
+spec:
+  schedule: "30 2 * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: report
+              image: devops-dojo/ledger:1.0.0
+              args: ["report"]

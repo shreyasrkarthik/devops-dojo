@@ -1,0 +1,6 @@
+orders-api {{ .Chart.AppVersion }} deployed to {{ .Release.Namespace }} ({{ .Values.env }}).
+{{- if .Values.ingress.enabled }}
+Try: curl http://{{ .Values.ingress.host }}/
+{{- else }}
+Try: kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "orders-api.fullname" . }} 8080:{{ .Values.service.port }}
+{{- end }}

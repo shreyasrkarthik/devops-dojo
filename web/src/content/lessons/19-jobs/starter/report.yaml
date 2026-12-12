@@ -1,0 +1,16 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ledger-report
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: ledger-report }
+  template:
+    metadata:
+      labels: { app: ledger-report }
+    spec:
+      containers:
+        - name: report
+          image: devops-dojo/ledger:1.0.0
+          args: ["report"]

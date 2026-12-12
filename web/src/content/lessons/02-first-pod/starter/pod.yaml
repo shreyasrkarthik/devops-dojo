@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: orders-api
+  # TODO: add the label app: orders-api
+spec:
+  containers:
+    - name: app
+      image: devops-dojo/orders-api # TODO: pin the version
+      # TODO: declare port 8080 named "http"

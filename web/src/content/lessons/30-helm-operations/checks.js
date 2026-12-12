@@ -1,0 +1,9 @@
+export default {
+  quiz: [
+    { q: 'A pipeline runs `helm upgrade --install` without --wait or --atomic. The new pods crashloop. What does the pipeline report?', options: ['Failure: Helm detects the crashloop', 'Success: Helm returned once the API server accepted the manifests', 'It hangs forever', 'Helm rolls back automatically'], answer: 1, explain: 'Without --wait Helm does not watch rollout health. Use --atomic (implies --wait) so failures fail the pipeline and roll back.' },
+    { q: 'Where does Helm 3 store release history?', options: ['In a local ~/.helm directory', 'In Secrets in the release namespace', 'In Tiller', 'In the chart repository'], answer: 1, explain: 'Each revision is a Secret (type helm.sh/release.v1). Deleting the namespace deletes the history too.' },
+    { q: 'You need to change the chart’s Deployment template AND ship new app code. Which fields change?', options: ['Only appVersion', 'Chart version (template changed) and appVersion / image.tag (new code)', 'Only the chart version', 'Neither; Helm detects it'], answer: 1, explain: 'Chart version tracks the packaging, and appVersion/image.tag tracks the software. They have independent lifecycles.' },
+    { q: 'Someone ran `kubectl scale deploy/orders-api --replicas=8` in prod. What does Helm do?', options: ['Immediately reverts it', 'Nothing until the next upgrade; Helm does not watch for drift', 'Updates values-prod.yaml', 'Marks the release failed'], answer: 1, explain: 'Helm is a deploy-time tool. Continuous drift detection and self-heal come from GitOps controllers like Argo CD or Flux.' },
+    { q: 'What is the safest way to preview exactly what an upgrade will change in a live cluster?', options: ['helm template', 'helm diff upgrade (plugin) against the live release', 'helm lint', 'helm get notes'], answer: 1, explain: 'helm template renders locally without comparing to the cluster, while helm diff shows the actual changes. Run it in PR checks.' },
+  ],
+};

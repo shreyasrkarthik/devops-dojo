@@ -1,0 +1,28 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders-api
+spec:
+  replicas: 3
+  # TODO: strategy, minReadySeconds, progressDeadlineSeconds, revisionHistoryLimit
+  selector:
+    matchLabels:
+      app: orders-api
+  template:
+    metadata:
+      labels:
+        app: orders-api
+    spec:
+      containers:
+        - name: app
+          image: devops-dojo/orders-api:1.0.0
+          ports:
+            - name: http
+              containerPort: 8080
+          resources:
+            requests: { cpu: 250m, memory: 128Mi }
+            limits: { cpu: 250m, memory: 128Mi }
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }

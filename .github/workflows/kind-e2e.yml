@@ -1,0 +1,88 @@
+name: kind-e2e
+# Applies every lesson's reference solution to a REAL KIND cluster and verifies it
+# (rollouts, Ready pods, Jobs completing, curl through ingress-nginx, PVCs bound...).
+on:
+  push:
+    branches: [main]
+    paths: ['lab/**', 'web/src/content/**', '.github/workflows/kind-e2e.yml']
+  schedule:
+    - cron: '17 9 * * 1'   # weekly, catches upstream chart/image drift
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lessons:
+    name: Every lesson on KIND
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: lab
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.16.4
+      - uses: helm/kind-action@v1
+        with:
+          version: v0.27.0
+          cluster_name: dojo
+          config: lab/kind/cluster.yaml
+          wait: 120s
+      - name: Build and load images
+        run: scripts/images.sh
+      - name: Add-ons (ingress-nginx, metrics-server)
+        run: scripts/addons.sh
+      - name: Offline checks pass for every solution
+        run: |
+          for d in lessons/*/solution; do L=$(basename "$(dirname "$d")"); DIR=$d bash scripts/lesson.sh check "$L" >/dev/null || { DIR=$d bash scripts/lesson.sh check "$L"; exit 1; }; done
+      - name: Apply + verify every solution
+        run: scripts/all-solutions.sh
+      - name: Argo CD + Argo Rollouts lessons
+        if: github.event_name != 'pull_request'
+        run: |
+          make argo-rollouts
+          bash scripts/lesson.sh solution 38-argo-rollouts-canary
+      - name: Dump cluster state on failure
+        if: failure()
+        run: |
+          kubectl get all,pvc,ingress -A -o wide
+          kubectl get events -A --sort-by=.lastTimestamp | tail -80
+
+  terraform-stack:
+    name: Terraform stack (add-ons + dev/test/prod) on KIND
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: helm/kind-action@v1
+        with:
+          version: v0.27.0
+          cluster_name: dojo
+          config: lab/kind/cluster.yaml
+          wait: 120s
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+          terraform_wrapper: false
+      - name: Build and load images
+        run: lab/scripts/images.sh
+      - name: terraform apply
+        run: |
+          terraform -chdir=lab/terraform init -input=false
+          terraform -chdir=lab/terraform apply -auto-approve -input=false -var kube_context=kind-dojo
+      - name: Each environment answers through ingress-nginx
+        run: |
+          for h in orders.dev.localtest.me orders.test.localtest.me orders.localtest.me; do
+            for i in $(seq 1 30); do curl -sf -H "Host: $h" http://localhost/ && echo && break; sleep 3; done
+            curl -sf -H "Host: $h" http://localhost/ | grep -q '"service":"orders-api"'
+          done
+          kubectl -n orders-prod get hpa,pdb
+      - name: terraform destroy
+        if: always()
+        run: terraform -chdir=lab/terraform destroy -auto-approve -input=false -var kube_context=kind-dojo || true

@@ -1,0 +1,78 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: orders-dev
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: orders
+    environment: dev
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/shreyasrkarthik/devops-dojo.git
+    path: lab/charts/orders-api
+    targetRevision: main
+    helm:
+      valueFiles:
+        - values-dev.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: orders-dev
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: orders-test
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: orders
+    environment: test
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/shreyasrkarthik/devops-dojo.git
+    path: lab/charts/orders-api
+    targetRevision: main
+    helm:
+      valueFiles:
+        - values-test.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: orders-test
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: orders-prod
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: orders
+    environment: prod
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/shreyasrkarthik/devops-dojo.git
+    path: lab/charts/orders-api
+    targetRevision: v1.0.0
+    helm:
+      valueFiles:
+        - values-prod.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: orders-prod
+  syncPolicy:
+    # prod syncs manually (a human or a promotion job clicks Sync)
+    syncOptions:
+      - CreateNamespace=true

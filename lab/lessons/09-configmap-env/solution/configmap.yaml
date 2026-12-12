@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: orders-config
+data:
+  APP_ENV: dev
+  LOG_LEVEL: debug
+  GREETING: "hello from dev"
+  FEATURE_FAST_CHECKOUT: "true"

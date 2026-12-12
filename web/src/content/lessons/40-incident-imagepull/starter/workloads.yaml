@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders-api
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: orders-api }
+  template:
+    metadata:
+      labels: { app: orders-api }
+    spec:
+      containers:
+        - name: app
+          image: devops-dojo/orders-api:latest
+          imagePullPolicy: Always
+          ports: [{ name: http, containerPort: 8080 }]
+          readinessProbe: { httpGet: { path: /readyz, port: http } }
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ledger-report
+spec:
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: report
+          image: devops-dojo/ledger:1.0
+          args: ["report"]
+          resources:
+            requests: { memory: 384Mi }
+            limits: { memory: 384Mi }

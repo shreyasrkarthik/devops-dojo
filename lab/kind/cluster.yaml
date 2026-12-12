@@ -1,0 +1,25 @@
+# 1 control-plane + 2 workers, like the simulator.
+# Ports 80/443 on your machine → ingress-nginx on the control-plane node.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: dojo
+nodes:
+  - role: control-plane
+    image: kindest/node:v1.32.2
+    kubeadmConfigPatches:
+      - |
+        kind: InitConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            node-labels: "ingress-ready=true"
+    extraPortMappings:
+      - containerPort: 80
+        hostPort: 80
+        protocol: TCP
+      - containerPort: 443
+        hostPort: 443
+        protocol: TCP
+  - role: worker
+    image: kindest/node:v1.32.2
+  - role: worker
+    image: kindest/node:v1.32.2

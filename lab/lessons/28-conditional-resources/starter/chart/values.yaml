@@ -1,0 +1,37 @@
+# Defaults shared by every environment. Environment files override these.
+replicaCount: 2
+
+image:
+  repository: devops-dojo/orders-api
+  tag: ""            # empty → .Chart.AppVersion. CI sets --set image.tag=<version>
+  pullPolicy: IfNotPresent
+
+env: dev
+config:
+  logLevel: info
+  greeting: "hello"
+
+service:
+  port: 80
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 64Mi
+  limits:
+    memory: 128Mi
+
+ingress:
+  enabled: false
+  className: nginx
+  host: orders.localtest.me
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+
+pdb:
+  enabled: false
+  maxUnavailable: 1

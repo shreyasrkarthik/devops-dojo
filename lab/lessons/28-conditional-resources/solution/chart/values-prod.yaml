@@ -1,0 +1,19 @@
+env: prod
+config:
+  logLevel: warn
+  greeting: "hello"
+resources:
+  requests:
+    cpu: 250m
+    memory: 128Mi
+  limits:
+    memory: 256Mi
+ingress:
+  enabled: true
+  host: orders.localtest.me
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 10
+pdb:
+  enabled: true

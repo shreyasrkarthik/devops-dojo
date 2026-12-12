@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: orders-api
+  labels:
+    app: orders-api
+spec:
+  containers:
+    - name: app
+      image: devops-dojo/orders-api:1.0.0
+      ports:
+        - name: http
+          containerPort: 8080
+      resources:
+        requests:
+          cpu: 100m
+        # TODO: make this pod Guaranteed (250m CPU, 128Mi memory)

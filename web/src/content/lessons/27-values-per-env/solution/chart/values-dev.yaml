@@ -1,0 +1,5 @@
+env: dev
+replicaCount: 1
+config:
+  logLevel: debug
+  greeting: "hello from dev"

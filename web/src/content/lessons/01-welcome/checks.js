@@ -1,0 +1,8 @@
+export default {
+  quiz: [
+    { q: 'You run `kubectl apply -f deploy.yaml` and it prints `deployment.apps/orders-api created`. What does that guarantee?', options: ['The pods are running', 'The API server validated and stored the object', 'The image was pulled successfully', 'The Service now has endpoints'], answer: 1, explain: 'Apply only means the object passed validation and was persisted to etcd. Pods are created later by controllers and started by kubelets.' },
+    { q: 'Which component actually starts containers on a node?', options: ['kube-scheduler', 'kube-apiserver', 'kubelet (via containerd)', 'etcd'], answer: 2, explain: 'The scheduler only assigns a node. The kubelet on that node sees the assignment and asks the container runtime to start the containers.' },
+    { q: 'A Deployment wants 3 replicas but only 2 pods exist. Who notices and fixes it?', options: ['You, by re-running kubectl apply', 'The Deployment/ReplicaSet controller reconcile loop', 'The kubelet on the node that lost the pod', 'etcd'], answer: 1, explain: 'Controllers continuously reconcile desired vs actual state. This is why deleting a pod managed by a Deployment just causes a replacement.' },
+    { q: 'Why do the course images use `kind load docker-image` instead of a registry?', options: ['KIND cannot pull from registries', 'It skips building a registry for local learning; the image already sits in each node’s containerd', 'It makes images smaller', 'Registries do not support Go images'], answer: 1, explain: 'The images exist only inside the KIND nodes. Anything that forces a registry pull (like `imagePullPolicy: Always`) will fail, which is a classic local-dev incident.' },
+  ],
+};

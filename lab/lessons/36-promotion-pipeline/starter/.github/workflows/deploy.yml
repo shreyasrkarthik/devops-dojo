@@ -1,0 +1,11 @@
+name: deploy
+on: push
+
+jobs:
+  all:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t ghcr.io/acme/orders-api:latest lab/apps/orders-api
+      - run: docker push ghcr.io/acme/orders-api:latest
+      - run: helm upgrade --install orders-api chart -n prod --set image.tag=latest

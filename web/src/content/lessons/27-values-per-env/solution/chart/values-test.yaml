@@ -1,0 +1,5 @@
+env: test
+replicaCount: 2
+config:
+  logLevel: info
+  greeting: "hello from test"

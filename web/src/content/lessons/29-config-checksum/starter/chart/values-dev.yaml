@@ -1,0 +1,8 @@
+env: dev
+replicaCount: 1
+config:
+  logLevel: debug
+  greeting: "hello from dev"
+ingress:
+  enabled: true
+  host: orders.dev.localtest.me

@@ -1,0 +1,118 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Web app (unit + browser E2E)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Unit tests (engine, storage, every lesson's starter/solution)
+        run: npm test
+      - name: Lab kit is in sync with lesson sources
+        run: npm run lab && git diff --exit-code -- lab/
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Browser E2E (desktop + mobile, every lesson's solution typed into the real editor)
+        run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-dist-and-report
+          path: |
+            web/dist/index.html
+            playwright-report/
+          retention-days: 14
+
+  apps:
+    name: Go + Java apps
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - name: orders-api (go vet + test)
+        working-directory: lab/apps/orders-api
+        run: |
+          test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+          go vet ./...
+          go test -race ./...
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: ledger tests
+        run: lab/apps/ledger/test.sh
+      - name: Images build
+        run: |
+          docker build -t devops-dojo/orders-api:ci lab/apps/orders-api
+          docker build -t devops-dojo/ledger:ci lab/apps/ledger
+
+  manifests:
+    name: Manifests vs real Kubernetes schemas and real Helm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci && npm run gen
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.16.4
+      - name: Install kubeconform
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz -C /usr/local/bin kubeconform
+      - name: helm lint (reference chart, every environment)
+        run: |
+          for e in dev test prod; do helm lint lab/charts/orders-api -f lab/charts/orders-api/values-$e.yaml; done
+      - name: In-browser Helm renderer == real helm template
+        run: node scripts/ci/compare-helm.mjs
+      - name: kubeconform every solution manifest and rendered chart
+        run: |
+          node scripts/ci/export-manifests.mjs build/manifests
+          kubeconform -strict -summary -kubernetes-version 1.32.2 -ignore-missing-schemas \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            build/manifests
+
+  terraform:
+    name: Terraform fmt + validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+      - name: fmt (advisory)
+        continue-on-error: true
+        run: terraform fmt -check -diff -recursive lab/terraform web/src/content/lessons
+      - name: validate every Terraform lesson solution and the lab stack
+        run: |
+          set -e
+          for d in web/src/content/lessons/*/solution lab/terraform; do
+            ls "$d"/*.tf >/dev/null 2>&1 || continue
+            echo "::group::$d"
+            terraform -chdir="$d" init -backend=false -input=false >/dev/null
+            terraform -chdir="$d" validate
+            rm -rf "$d/.terraform" "$d/.terraform.lock.hcl"
+            echo "::endgroup::"
+          done

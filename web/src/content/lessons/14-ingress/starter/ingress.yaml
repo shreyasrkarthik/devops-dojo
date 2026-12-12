@@ -1,0 +1,15 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: orders-api
+spec:
+  rules:
+    - host: orders.localtest.me
+      http:
+        paths:
+          - path: /
+            backend:
+              service:
+                name: orders-api
+                port:
+                  number: 8080

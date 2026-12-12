@@ -1,0 +1,94 @@
+name: deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}/orders-api
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - name: Unit tests
+        run: go test ./...
+        working-directory: lab/apps/orders-api
+      - id: meta
+        run: echo "tag=${{ github.sha }}" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push (once)
+        run: |
+          docker build -t "$IMAGE:${{ steps.meta.outputs.tag }}" lab/apps/orders-api
+          docker push "$IMAGE:${{ steps.meta.outputs.tag }}"
+
+  deploy-dev:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: dev
+    concurrency:
+      group: deploy-dev
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - run: >-
+          helm upgrade --install orders-api lab/charts/orders-api
+          --namespace orders-dev --create-namespace
+          -f lab/charts/orders-api/values-dev.yaml
+          --set image.repository=$IMAGE
+          --set image.tag=${{ needs.build.outputs.tag }}
+          --atomic --timeout 5m
+
+  deploy-test:
+    needs: [build, deploy-dev]
+    runs-on: ubuntu-latest
+    environment: test
+    concurrency:
+      group: deploy-test
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - run: >-
+          helm upgrade --install orders-api lab/charts/orders-api
+          --namespace orders-test --create-namespace
+          -f lab/charts/orders-api/values-test.yaml
+          --set image.repository=$IMAGE
+          --set image.tag=${{ needs.build.outputs.tag }}
+          --atomic --timeout 5m
+
+  deploy-prod:
+    needs: [build, deploy-test]
+    runs-on: ubuntu-latest
+    environment: prod
+    concurrency:
+      group: deploy-prod
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - run: >-
+          helm upgrade --install orders-api lab/charts/orders-api
+          --namespace orders-prod --create-namespace
+          -f lab/charts/orders-api/values-prod.yaml
+          --set image.repository=$IMAGE
+          --set image.tag=${{ needs.build.outputs.tag }}
+          --atomic --timeout 5m

@@ -1,0 +1,12 @@
+node_modules/
+web/dist/
+web/src/content/generated.js
+build/
+test-results/
+playwright-report/
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+lab/lessons/*/work/
+.DS_Store

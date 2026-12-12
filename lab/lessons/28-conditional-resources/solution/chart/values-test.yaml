@@ -1,0 +1,10 @@
+env: test
+replicaCount: 2
+config:
+  logLevel: info
+  greeting: "hello from test"
+ingress:
+  enabled: true
+  host: orders.test.localtest.me
+pdb:
+  enabled: true

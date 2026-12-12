@@ -77,7 +77,7 @@ A lesson is a folder: `lesson.md` (frontmatter + theory + `## Task`), `starter/`
 
 ## GitHub Pages (optional)
 
-Settings → Pages → Source: **GitHub Actions**, then add the repository variable `PAGES_ENABLED=true`. The `pages` workflow publishes `web/dist/index.html`. On Pages, progress is stored in the browser (use Export/Import to move it between devices).
+Live at **https://shreyasrkarthik.github.io/devops-dojo/** (Settings → Pages → Source: **GitHub Actions**). The `pages` workflow rebuilds and publishes `web/dist/index.html` on every push to `main`. On Pages, progress is stored in the browser (use Export/Import to move it between devices).
 
 ## Limitations (on purpose, and stated plainly)
 

@@ -11,7 +11,7 @@ test('mobile: bottom nav sits at the bottom; home has no overflow', async ({ pag
   await noOverflow(page);
 });
 
-test('mobile: lesson panes switch, run works, Pilot signals a hint without covering results', async ({ page }) => {
+test('mobile: lesson panes switch, run works, Your Second signals a hint without covering results', async ({ page }) => {
   const errors = await open(page, 'services');
   await expect(page.locator('.learn')).toBeVisible();
   await page.locator('.panes [data-pane=code]').click();
@@ -35,12 +35,12 @@ test('mobile: lesson drawer opens and closes', async ({ page }) => {
   await expect(page.locator('.learn h1')).toContainText('cluster');
 });
 
-test('mobile: the 3D chart shows all 12 ports inside the map and does not jump the page', async ({ page }) => {
-  await open(page, 'chart');
+test('mobile: the 3D board shows all 12 openings inside the view and does not jump the page', async ({ page }) => {
+  await open(page, 'board');
   await expect(page.locator('.w-label')).toHaveCount(12, { timeout: 20000 });
   await page.waitForTimeout(800);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
-  const box = await page.locator('#chart3d').boundingBox();
+  const box = await page.locator('#board3d').boundingBox();
   for (const l of await page.locator('.w-label').all()) {
     const b = await l.boundingBox();
     expect(b.y).toBeGreaterThanOrEqual(box.y - 1);

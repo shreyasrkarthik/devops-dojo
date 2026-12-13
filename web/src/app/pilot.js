@@ -1,4 +1,4 @@
-// The Pilot: a harbor pilot who guides you in, never takes the wheel.
+// Your Second: in chess, a second is the coach who helps you prepare. It guides, never plays the move for you.
 // Socratic, step-by-step hints built from the failing check, the simulated
 // cluster output and the lesson type. Never prints the solution.
 
@@ -23,7 +23,7 @@ const RULES = [
 
 export function pilotIntro(lesson) {
   if (lesson.quiz) return 'Read it top to bottom. The checkpoint questions come straight from the bold ideas. If you miss one, the explanation tells you why.';
-  if (lesson.type === 'boss') return 'Storm warning. Several things are broken at once. Fix the first error you see, run again, and repeat. Change one thing at a time.';
+  if (lesson.type === 'boss') return 'Time trouble. Several things are broken at once. Fix the first error you see, run again, and repeat. Change one thing at a time.';
   if (lesson.type === 'debug') return 'Don\'t fix blindly. Press Run on the broken files first, find the FIRST error, and fix only that.';
   return 'Start by pressing Run on the starter files. The checks and the simulated cluster show you what\'s missing before you write a line.';
 }
@@ -50,5 +50,5 @@ export function pilotHint(lesson, result, level = 0) {
   if (level === 1) return { text: first.hint || (first.detail ? `The detail says: ${first.detail.split('\n')[0]}` : 'Compare your file with the task list, one bullet at a time.') };
   const tab = result.outputs?.kubectl ? 'kubectl' : result.outputs?.helm ? 'helm template' : 'terraform plan';
   const err = result.errors?.[0];
-  return { text: err?.line ? `Go to ${err.file} line ${err.line}. The parser stopped there: ${err.message}` : `Open the ${tab} tab and read it top to bottom. The first error or the Events table names the problem. Still stuck? The Spyglass shows the reference solution without losing XP.` };
+  return { text: err?.line ? `Go to ${err.file} line ${err.line}. The parser stopped there: ${err.message}` : `Open the ${tab} tab and read it top to bottom. The first error or the Events table names the problem. Still stuck? An Engine eval shows the reference solution without losing Elo.` };
 }

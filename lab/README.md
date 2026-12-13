@@ -1,4 +1,4 @@
-# DevOps Dojo lab kit (optional, runs on your machine)
+# DevOps Gambit lab kit (optional, runs on your machine)
 
 The same lessons as the web app, as files, so you can run them against a **real** Kubernetes cluster in Docker (KIND).
 

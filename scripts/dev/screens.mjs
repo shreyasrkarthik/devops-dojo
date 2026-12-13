@@ -4,9 +4,9 @@ const url = 'file://' + new URL('../../web/dist/index.html', import.meta.url).pa
 const b = await chromium.launch({ executablePath: process.env.CHROME_PATH, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const DEV = { phone: devices['Pixel 7'], laptop: { viewport: { width: 1366, height: 768 } }, tablet: devices['iPad Mini'] };
 const pages = [
-  ['home', ''], ['chart', 'chart'], ['orders', 'orders'], ['hold', 'hold'], ['logbook', 'logbook'],
+  ['home', ''], ['board', 'board'], ['puzzle', 'puzzle'], ['cabinet', 'cabinet'], ['scoresheet', 'scoresheet'],
   ['concept', 'cluster'], ['code', 'replicasets', async (p, d) => { if (await p.locator('.panes').isVisible()) await p.click('.panes [data-pane=code]'); await p.click('[data-act=run]'); }],
-  ['storm', 'incident-outage'], ['helm', 'templating', async (p, d) => { if (await p.locator('.panes').isVisible()) await p.click('.panes [data-pane=code]'); await p.click('[data-act=run]'); await p.click('[data-otab=helm]'); }],
+  ['trouble', 'incident-outage'], ['helm', 'templating', async (p, d) => { if (await p.locator('.panes').isVisible()) await p.click('.panes [data-pane=code]'); await p.click('[data-act=run]'); await p.click('[data-otab=helm]'); }],
 ];
 const only = process.argv[2];
 const report = [];

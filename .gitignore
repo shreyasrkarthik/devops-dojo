@@ -10,3 +10,4 @@ playwright-report/
 *.tfstate.*
 lab/lessons/*/work/
 .DS_Store
+__pycache__/

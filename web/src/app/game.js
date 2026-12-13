@@ -1,24 +1,31 @@
-// Harbor game rules. Pure functions so they are unit-testable and identical on every device.
+// DevOps Gambit game rules. Pure functions so they are unit-testable and identical on every device.
+// Storage keys are kept from earlier versions so saved progress carries over:
+//   pearls = Tempo, crates = prize envelopes, spyglass = Engine eval, tailwind = Time bonus.
 
+/** Your XP is shown as an Elo rating: everyone starts at 800. */
+export const ELO_START = 800;
+export const elo = (xp) => ELO_START + xp;
+
+/** Titles, each with the piece shown for it. Thresholds are in XP (Elo = 800 + XP). */
 export const RANKS = [
-  { xp: 0, name: 'Deckhand' },
-  { xp: 150, name: 'Bosun' },
-  { xp: 400, name: 'Third Mate' },
-  { xp: 700, name: 'First Mate' },
-  { xp: 1000, name: 'Captain' },
-  { xp: 1300, name: 'Commodore' },
-  { xp: 1550, name: 'Harbor Master' },
+  { xp: 0, name: 'Novice', piece: 'pawn' },
+  { xp: 150, name: 'Club Player', piece: 'knight' },
+  { xp: 400, name: 'Expert', piece: 'bishop' },
+  { xp: 700, name: 'Candidate Master', piece: 'rook' },
+  { xp: 1000, name: 'FIDE Master', piece: 'queen' },
+  { xp: 1300, name: 'International Master', piece: 'king' },
+  { xp: 1550, name: 'Grandmaster', piece: 'king-orange' },
 ];
 
 export const ITEMS = {
-  spyglass: { name: 'Spyglass', price: 40, blurb: 'Peek at the reference solution without losing any XP.' },
-  tailwind: { name: 'Tailwind', price: 60, blurb: 'Double XP for 30 minutes.' },
+  spyglass: { name: 'Engine eval', price: 40, blurb: 'See the reference solution without losing any Elo.' },
+  tailwind: { name: 'Time bonus', price: 60, blurb: 'Double Elo gains for 30 minutes.' },
 };
 export const TAILWIND_MS = 30 * 60 * 1000;
 export const RARITY = {
-  common: { label: 'Common crate', pearls: [10, 25], items: { spyglass: 0.2 } },
-  rare: { label: 'Rare crate', pearls: [30, 60], items: { spyglass: 0.5, tailwind: 0.3 } },
-  epic: { label: 'Epic crate', pearls: [80, 140], items: { spyglass: 1, tailwind: 0.6 } },
+  common: { label: 'Club prize', pearls: [10, 25], items: { spyglass: 0.2 } },
+  rare: { label: 'Tournament prize', pearls: [30, 60], items: { spyglass: 0.5, tailwind: 0.3 } },
+  epic: { label: 'Championship prize', pearls: [80, 140], items: { spyglass: 1, tailwind: 0.6 } },
 };
 
 export function emptyGame() {
@@ -29,21 +36,21 @@ export function rankFor(xp) {
   let i = 0;
   while (i + 1 < RANKS.length && xp >= RANKS[i + 1].xp) i++;
   const next = RANKS[i + 1];
-  return { index: i, name: RANKS[i].name, floor: RANKS[i].xp, next: next ? next.xp : null, nextName: next?.name || null, pct: next ? Math.round(((xp - RANKS[i].xp) / (next.xp - RANKS[i].xp)) * 100) : 100 };
+  return { index: i, name: RANKS[i].name, piece: RANKS[i].piece, elo: elo(xp), floor: RANKS[i].xp, next: next ? next.xp : null, nextName: next?.name || null, pct: next ? Math.round(((xp - RANKS[i].xp) / (next.xp - RANKS[i].xp)) * 100) : 100 };
 }
 
 export function dayKey(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** Three daily orders; pick one per day. Goals scale a little with the weekday. */
+/** The daily puzzle: three goals of different length; pick one per day. */
 export function dailyOrders(date = dayKey()) {
   const seed = [...date].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
   const bump = seed % 3; // 0..2
   return [
-    { id: 'light', title: 'Short shift', goal: 30 + bump * 5, crate: 'common', blurb: 'Earn a little XP today.' },
-    { id: 'steady', title: 'Full shift', goal: 70 + bump * 10, crate: 'rare', blurb: 'A solid day at the docks.' },
-    { id: 'heavy', title: 'Double shift', goal: 140 + bump * 15, crate: 'epic', blurb: 'For when you are on a roll.' },
+    { id: 'light', title: 'Blitz', goal: 30 + bump * 5, crate: 'common', blurb: 'A quick game: a little Elo today.' },
+    { id: 'steady', title: 'Rapid', goal: 70 + bump * 10, crate: 'rare', blurb: 'A proper game. A solid session.' },
+    { id: 'heavy', title: 'Classical', goal: 140 + bump * 15, crate: 'epic', blurb: 'A long game, for when you are in form.' },
   ];
 }
 
@@ -75,11 +82,11 @@ export function onLessonPassed({ lesson, lessons, modules, progress, game, now =
   events.push({ type: 'xp', xp, tailwind: tail, revealed: !!(prev.revealed && !prev.spyglass) });
 
   const passedBefore = lessons.filter((l) => progress.lessons[l.id]?.status === 'passed').length;
-  if (passedBefore === 0) mk('common', 'Welcome aboard');
-  if (lesson.type === 'boss' || lesson.module === 'incidents') mk('epic', `Weathered the storm: ${lesson.title}`);
+  if (passedBefore === 0) mk('common', 'Your first move');
+  if (lesson.type === 'boss' || lesson.module === 'incidents') mk('epic', `Survived time trouble: ${lesson.title}`);
   const mod = modules.find((m) => m.id === lesson.module);
   const modLessons = lessons.filter((l) => l.module === lesson.module);
-  if (modLessons.every((l) => l.id === lesson.id || progress.lessons[l.id]?.status === 'passed')) mk('rare', `Port cleared: ${mod?.title || lesson.module}`);
+  if (modLessons.every((l) => l.id === lesson.id || progress.lessons[l.id]?.status === 'passed')) mk('rare', `Opening mastered: ${mod?.title || lesson.module}`);
 
   let orders = game.orders;
   if (orders?.date === today && orders.accepted && !orders.rewarded) {
@@ -141,22 +148,22 @@ export function streak(days = [], today = new Date()) {
   return n;
 }
 
-/** Signal-flag badges, computed from progress (never stored, so they can't drift). */
+/** Brilliancies (badges), computed from progress (never stored, so they can't drift). */
 export function badges({ lessons, modules, progress, game }) {
   const passed = (id) => progress.lessons[id]?.status === 'passed';
   const modDone = (m) => lessons.filter((l) => l.module === m).every((l) => passed(l.id));
   const anyPassed = lessons.some((l) => passed(l.id));
   const list = [
-    { id: 'first-line', name: 'First line ashore', desc: 'Complete any lesson', earned: anyPassed, flag: ['#ff6a2b', '#f3f6f8'] },
-    { id: 'zero', name: 'Learned the ropes', desc: 'Finish Zero to Cluster', earned: modDone('basics'), flag: ['#2ec4b6', '#06131d'] },
-    { id: 'first-pod', name: 'First pod afloat', desc: 'Pass "Your first Pod"', earned: passed('first-pod'), flag: ['#ffc14d', '#2459a6'] },
-    { id: 'storm', name: 'Storm survivor', desc: 'Pass any Incident Day lesson', earned: lessons.some((l) => l.module === 'incidents' && passed(l.id)), flag: ['#ef5b4c', '#f3f6f8'] },
-    { id: 'helm', name: 'Hand on the helm', desc: 'Finish the Helm module', earned: modDone('helm'), flag: ['#2459a6', '#ffc14d'] },
-    { id: 'terraform', name: 'Charted waters', desc: 'Finish the Terraform module', earned: modDone('terraform'), flag: ['#3f8f5a', '#f3f6f8'] },
-    { id: 'clean', name: 'No spyglass needed', desc: 'Pass 10 lessons without revealing a solution', earned: lessons.filter((l) => passed(l.id) && !progress.lessons[l.id]?.revealed).length >= 10, flag: ['#f3f6f8', '#ef5b4c'] },
-    { id: 'week', name: 'A week at sea', desc: 'Practice 7 days in a row', earned: streak(progress.days) >= 7, flag: ['#ff6a2b', '#06131d'] },
-    { id: 'crates', name: 'Quartermaster', desc: 'Open 10 crates', earned: (game.opened || 0) >= 10, flag: ['#d4a55c', '#06131d'] },
-    { id: 'all', name: 'Harbor Master', desc: 'Complete every lesson', earned: lessons.every((l) => passed(l.id)), flag: ['#ffc14d', '#ef5b4c'] },
+    { id: 'first-line', name: 'First move', desc: 'Complete any lesson', earned: anyPassed, mark: '!' },
+    { id: 'zero', name: 'Opening theory', desc: 'Finish Zero to Cluster', earned: modDone('basics'), mark: '!' },
+    { id: 'first-pod', name: 'Pawn to e4', desc: 'Pass "Your first Pod"', earned: passed('first-pod'), mark: '!' },
+    { id: 'storm', name: 'Out of time trouble', desc: 'Pass any Incident Day lesson', earned: lessons.some((l) => l.module === 'incidents' && passed(l.id)), mark: '!!' },
+    { id: 'helm', name: 'Queen\'s Gambit', desc: 'Finish the Helm module', earned: modDone('helm'), mark: '!!' },
+    { id: 'terraform', name: 'Castled', desc: 'Finish the Terraform module', earned: modDone('terraform'), mark: '!!' },
+    { id: 'clean', name: 'No engine needed', desc: 'Pass 10 lessons without seeing a solution', earned: lessons.filter((l) => passed(l.id) && !progress.lessons[l.id]?.revealed).length >= 10, mark: '!!' },
+    { id: 'week', name: 'Unbeaten week', desc: 'Practice 7 days in a row', earned: streak(progress.days) >= 7, mark: '!' },
+    { id: 'crates', name: 'Prize collector', desc: 'Open 10 prize envelopes', earned: (game.opened || 0) >= 10, mark: '!' },
+    { id: 'all', name: 'Grandmaster', desc: 'Complete every lesson', earned: lessons.every((l) => passed(l.id)), mark: '!!' },
   ];
   return list;
 }

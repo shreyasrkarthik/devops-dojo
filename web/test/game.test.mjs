@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rankFor, dailyOrders, onLessonPassed, openCrate, buy, useItem, emptyGame, streak, badges, TAILWIND_MS } from '../src/app/game.js';
+import { rankFor, elo, RANKS, ITEMS, RARITY, dailyOrders, onLessonPassed, openCrate, buy, useItem, emptyGame, streak, badges, TAILWIND_MS } from '../src/app/game.js';
+import { TOUR, MODULE_PIECE } from '../src/world/tour.js';
+import { MODULES } from '../src/content/modules.js';
 import { pilotHint } from '../src/app/pilot.js';
 
 const lessons = [
@@ -11,11 +13,29 @@ const lessons = [
 const modules = [{ id: 'basics', title: 'Zero' }, { id: 'incidents', title: 'Incidents' }];
 const prog = (lessonsMap = {}) => ({ lessons: lessonsMap, days: [] });
 
-test('ranks', () => {
-  assert.equal(rankFor(0).name, 'Deckhand');
-  assert.equal(rankFor(150).name, 'Bosun');
-  assert.equal(rankFor(99999).name, 'Harbor Master');
+test('titles and Elo: everyone starts at 800, Grandmaster is the orange king', () => {
+  assert.equal(rankFor(0).name, 'Novice');
+  assert.equal(rankFor(0).elo, 800);
+  assert.equal(rankFor(150).name, 'Club Player');
+  assert.equal(rankFor(99999).name, 'Grandmaster');
+  assert.equal(rankFor(99999).piece, 'king-orange');
   assert.equal(rankFor(275).pct, 50);
+  assert.equal(elo(420), 1220);
+  assert.deepEqual(RANKS.map((r) => r.piece), ['pawn', 'knight', 'bishop', 'rook', 'queen', 'king', 'king-orange']);
+  assert.equal(ITEMS.spyglass.name, 'Engine eval');
+  assert.equal(ITEMS.tailwind.name, 'Time bonus');
+  assert.equal(RARITY.epic.label, 'Championship prize');
+});
+test("the course board is a legal knight's tour with one piece per module", () => {
+  assert.equal(TOUR.length, MODULES.length);
+  assert.equal(MODULE_PIECE.length, MODULES.length);
+  assert.equal(new Set(TOUR.map((t) => t.join())).size, TOUR.length);
+  for (const [f, r] of TOUR) assert.ok(f >= 0 && f < 8 && r >= 0 && r < 8);
+  for (let i = 1; i < TOUR.length; i++) {
+    const d = [Math.abs(TOUR[i][0] - TOUR[i - 1][0]), Math.abs(TOUR[i][1] - TOUR[i - 1][1])].sort().join();
+    assert.equal(d, '1,2', `step ${i} is a knight move`);
+  }
+  assert.equal(MODULE_PIECE.at(-1), 'king');
 });
 test('first pass: xp, welcome crate; tailwind doubles; reveal halves', () => {
   const g = emptyGame();

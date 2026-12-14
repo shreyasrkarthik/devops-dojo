@@ -6,7 +6,7 @@ import { Store, mergeProgress } from './storage.js';
 import { Editor } from './editor.js';
 import { RANKS, ITEMS, RARITY, rankFor, elo, dailyOrders, dayKey, totalXp, onLessonPassed, openCrate, buy, useItem, streak, badges } from './game.js';
 import { pilotHint } from './pilot.js';
-import { logoMark, pieceImg, rankImg, scene, secondPortrait, tempoIcon, prizeIcon, itemIcon, brilliancy } from './art.js';
+import { sprite, logoMark, pieceImg, rankImg, scene, secondPortrait, tempoIcon, prizeIcon, itemIcon, brilliancy, boardMap, themeIcon } from './art.js';
 import { MODULE_PIECE, TOUR, squareName } from '../world/tour.js';
 
 const REPO = 'https://github.com/shreyasrkarthik/devops-dojo';
@@ -20,12 +20,10 @@ marked.setOptions({ gfm: true });
 const md = (s) => marked.parse(s || '');
 const inline = (s) => md(s).replace(/^<p>|<\/p>\n?$/g, '');
 
-const S = { view: 'home', lesson: null, activeFile: null, result: null, outTab: 'checks', pane: 'learn', running: false, quizPick: {}, quizChecked: false, hintLevel: 0, world: null, boardModule: null };
+const S = { view: 'home', lesson: null, activeFile: null, result: null, outTab: 'checks', pane: 'learn', running: false, quizPick: {}, quizChecked: false, hintLevel: 0, boardModule: null };
 const store = new Store(setSync);
 let editor;
 let saveTimer;
-let worldMod = null; // the three.js board, loaded only on the Board page
-const loadWorld = () => (worldMod ||= import('../world/board.js'));
 
 // ---------------- derived ----------------
 const P = () => store.progress;
@@ -40,23 +38,24 @@ const greeting = () => { const h = new Date().getHours(); return h < 5 ? 'Late n
 const isTrouble = (l) => l.module === 'incidents';
 const modPiece = (i, size, cls = '') => (MODULE_PIECE[i] === 'king' && i === MODULES.length - 1 ? pieceImg('king', size, 'ivory', cls) : pieceImg(MODULE_PIECE[i] || 'pawn', size, 'ivory', cls));
 
-// ---------------- 3D board mounting ----------------
-async function mountWorld(host, make) {
-  disposeWorld();
-  const token = (S.worldToken = Symbol('w'));
-  try {
-    const W = await loadWorld();
-    if (S.worldToken !== token || !host.isConnected) return;
-    if (!W.webglAvailable()) { host.classList.add('nowebgl'); return; }
-    S.world = make(W);
-    host.classList.add('live');
-    window.__dojo.three = W.stats;
-  } catch (e) {
-    host.classList.add('nowebgl');
-    console.warn('3D disabled:', e?.message);
-  }
+// ---------------- theme (light / dark) ----------------
+// Follows the device setting until the player picks one with the header switch.
+const THEME_KEY = 'gambit-theme';
+const savedTheme = () => { try { return localStorage.getItem(THEME_KEY); } catch { return null; } };
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+const currentTheme = () => document.documentElement.dataset.theme || 'light';
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'dark' ? '#141413' : '#faf9f5');
 }
-function disposeWorld() { S.worldToken = null; try { S.world?.dispose(); } catch {} S.world = null; }
+applyTheme(savedTheme() || (systemDark.matches ? 'dark' : 'light'));
+systemDark.addEventListener?.('change', (e) => { if (!savedTheme()) { applyTheme(e.matches ? 'dark' : 'light'); renderTop(); } });
+function toggleTheme() {
+  const next = currentTheme() === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem(THEME_KEY, next); } catch {}
+  applyTheme(next);
+  renderTop();
+}
 
 // ---------------- sync chip ----------------
 function setSync(state) {
@@ -80,7 +79,8 @@ function renderTop() {
     <a class="rank" href="#cabinet" title="${r.next ? `${r.next - xp} Elo to ${r.nextName}` : 'Top title'}">
       <span class="rpiece">${rankImg(r.index, 36)}</span>
       <span class="rk"><span class="rn">${r.name}</span><span class="xpbar"><i style="width:${r.pct}%"></i></span><span class="xpn"><b>${elo(xp)}</b> Elo</span></span>
-    </a>`;
+    </a>
+    <button class="themebtn" data-act="theme" aria-label="Switch to ${currentTheme() === 'dark' ? 'light' : 'dark'} theme" title="Switch to ${currentTheme() === 'dark' ? 'light' : 'dark'} theme">${themeIcon(currentTheme() === 'dark')}</button>`;
 }
 setInterval(() => { if (bonusLeft() || $('.chip.bonus')) renderTop(); }, 30000);
 
@@ -100,7 +100,6 @@ const progressBar = (done, total) => `<span class="bar" aria-label="${done} of $
 
 // ---------------- HOME ----------------
 function renderHome() {
-  disposeWorld();
   S.view = 'home'; S.lesson = null;
   document.body.dataset.view = 'home';
   const done = passedCount();
@@ -115,7 +114,6 @@ function renderHome() {
   const cm = modStats(curMod);
   $('#main').innerHTML = `
   <section class="hero">
-    ${scene('hero', 'hero-img', 'An orange chess king among ivory pieces on a marble board, the black army waiting across it')}
     <div class="hero-copy">
       <p class="eye">${greeting()}, ${esc(r.name)}<span class="eye-more"> · Kubernetes · Helm · Terraform</span></p>
       <h1>Learn Kubernetes<br>one move at a time.</h1>
@@ -123,6 +121,7 @@ function renderHome() {
       <div class="cta"><a class="btn big" href="#${nl.id}">${done ? 'Continue your game' : 'Play your first move'}</a><a class="btn ghost big" href="#board">See the board</a></div>
       <p class="next">${done ? `Next move: <b>${esc(nl.title)}</b> · ${done}/${LESSONS.length} complete` : 'New here? Zero to Cluster assumes nothing.'}</p>
     </div>
+    ${scene('hero', 'hero-art', 'An orange chess king on a board under a rising sun, the black army waiting across it')}
   </section>
   <section class="cards3">
     <a class="card" href="#puzzle"><h3>Daily puzzle</h3>${goal
@@ -159,19 +158,18 @@ function renderBoard() {
   document.body.dataset.view = 'board';
   const current = nextLesson().module;
   S.boardModule ||= current;
+  const modules = MODULES.map((m) => { const { ls, done } = modStats(m); return { id: m.id, title: m.title, done, total: ls.length }; });
   $('#main').innerHTML = `<section class="boardpage">
-    <header class="board-title"><h1>The Board</h1><p>Your course is a knight's tour across the board. Ivory pieces are openings you've mastered, black ones are still ahead, and your orange king marks where you are. Tap a square.</p></header>
-    <div class="board3d" id="board3d"></div>
-    <aside class="board-side" id="boardSide"></aside></section>`;
+    <div class="board-map">${boardMap({ modules, current, tour: TOUR, pieceFor: (i) => MODULE_PIECE[i] })}</div>
+    <aside class="board-side"><header class="board-title"><h1>The Board</h1><p>Your course is a knight's tour across the board. Filled medallions are openings you've mastered, the orange one is where your king stands, and the dotted trail shows the way ahead. Tap a square.</p></header>
+    <div id="boardSide"></div></aside></section>`;
   renderBoardSide();
+  markBoard();
   renderTop(); renderDrawer();
-  const host = $('#board3d');
-  mountWorld(host, (W) => W.boardScene(host, {
-    modules: MODULES.map((m) => ({ id: m.id, title: m.title, ...(({ ls, done }) => ({ done, total: ls.length }))(modStats(m)) })),
-    current,
-    onPick: (id) => { S.boardModule = id; renderBoardSide(true); },
-  }));
+  window.scrollTo(0, 0);
 }
+const markBoard = () => document.querySelectorAll('.b-med').forEach((g) => g.classList.toggle('sel', g.dataset.mod === S.boardModule));
+function pickModule(id) { S.boardModule = id; markBoard(); renderBoardSide(true); }
 function renderBoardSide(fromPick = false) {
   const side = $('#boardSide');
   if (!side) return;
@@ -190,7 +188,6 @@ function renderBoardSide(fromPick = false) {
 
 // ---------------- DAILY PUZZLE ----------------
 function renderPuzzle() {
-  disposeWorld();
   S.view = 'puzzle'; S.lesson = null;
   document.body.dataset.view = 'puzzle';
   const today = dayKey();
@@ -214,7 +211,6 @@ function renderPuzzle() {
 
 // ---------------- TROPHY CABINET ----------------
 function renderCabinet() {
-  disposeWorld();
   S.view = 'cabinet'; S.lesson = null;
   document.body.dataset.view = 'cabinet';
   const g = G();
@@ -246,7 +242,6 @@ function renderCabinet() {
 
 // ---------------- SCORESHEET ----------------
 function renderScoresheet() {
-  disposeWorld();
   S.view = 'scoresheet'; S.lesson = null;
   document.body.dataset.view = 'scoresheet';
   const notes = Object.entries(G().notes || {}).filter(([, v]) => v && v.trim());
@@ -276,7 +271,6 @@ make apply  L=${l.dir} && make verify L=${l.dir}</code></pre>
 function renderLesson(id) {
   const l = byId.get(id);
   if (!l) return renderHome();
-  disposeWorld();
   S.view = 'lesson'; S.lesson = l; S.result = null; S.outTab = 'checks'; S.hintLevel = 0; S.pilotMin = undefined;
   S.quizPick = { ...(P().lessons[l.id]?.quiz || {}) };
   S.quizChecked = passed(l.id);
@@ -567,6 +561,8 @@ function setPane(p) {
 }
 
 document.addEventListener('click', (e) => {
+  const med = e.target.closest?.('.b-med');
+  if (med) { pickModule(med.dataset.mod); return; }
   const t = e.target.closest('button, a');
   if (!t) return;
   if (t.dataset.file) { S.activeFile = t.dataset.file; editor.show(S.activeFile); renderFileTabs(); if (S.result) editor.diagnose(S.result.errors || []); return; }
@@ -585,6 +581,7 @@ document.addEventListener('click', (e) => {
     case 'hint': S.hintLevel = Math.min(2, S.hintLevel + 1); renderPilot(); break;
     case 'pilot-min': S.pilotMin = !$('#pilot')?.classList.contains('min'); $('#pilot')?.classList.toggle('min', S.pilotMin); break;
     case 'drawer': document.body.classList.toggle('drawer-open'); break;
+    case 'theme': toggleTheme(); break;
     default: break;
   }
   if (t.matches('#drawer a')) document.body.classList.remove('drawer-open');
@@ -596,6 +593,8 @@ document.addEventListener('input', (e) => {
   S.noteTimer = setTimeout(() => store.patchGame({ notes: { ...G().notes, [id]: val } }), 700);
 });
 document.addEventListener('keydown', (e) => {
+  const med = e.target.closest?.('.b-med');
+  if (med && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pickModule(med.dataset.mod); return; }
   if (e.key !== 'Escape') return;
   if (!$('#modal').hidden) $('#modal').querySelector('[data-close]')?.click();
   document.body.classList.remove('drawer-open');
@@ -611,8 +610,9 @@ window.addEventListener('hashchange', route);
 store.subscribe(() => renderTop());
 
 // boot
+document.body.insertAdjacentHTML('afterbegin', sprite());
 $('#logo').innerHTML = `${logoMark(30)}<span>DevOps <i>Gambit</i></span>`;
-window.__dojo = { store, grade, LESSONS, three: null, PAGES };
+window.__dojo = { store, grade, LESSONS, PAGES, theme: currentTheme };
 setSync('local');
 route();
 setTimeout(() => { store.connectCloud().then((ok) => { if (ok) route(); }); }, 0);

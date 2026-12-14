@@ -4,11 +4,11 @@
 
 A game-like course, in the spirit of boot.dev, that takes a fresh graduate from "what is a container?" to shipping Go and Java services on Kubernetes with Helm and Terraform across **dev → test → prod**. Learn Kubernetes one move at a time.
 
-The whole site is a **chess world**, in Anthropic's orange, near-black and ivory. The lessons themselves stay plain, precise Kubernetes; chess is the frame around them:
+The whole site is an illustrated **chess world** in Anthropic's orange, black and ivory, with a light theme (ivory paper) and a dark theme (ink). It follows your device setting; the sun/moon switch in the header overrides it. The lessons themselves stay plain, precise Kubernetes; chess is the frame around them:
 
 | In the course | In the chess world |
 |---|---|
-| The course map | **The Board**: an interactive 3D board. The 12 modules sit on a knight's tour; mastered ones are ivory pieces, the ones ahead are black, and your orange king marks where you are |
+| The course map | **The Board**: the 12 modules sit on a knight's tour across a chessboard; filled medallions are mastered, your orange king marks where you are, and a dotted trail shows the way ahead |
 | Modules | **Openings** |
 | Hands-on, concept, debug lessons | **Puzzles**, **Studies**, **Blunder checks** |
 | Incident Day / the boss lesson | **Time trouble** / **the Endgame** |
@@ -18,7 +18,7 @@ The whole site is a **chess world**, in Anthropic's orange, near-black and ivory
 | Streak, badges, notes | **Unbeaten run**, **Brilliancies** (! and !!), the **Scoresheet** |
 | Hint guide | **Your Second**: asks a guiding question first, never hands you the answer |
 
-The big pictures are **photoreal Blender renders** (Cycles, path-traced): the home page, one piece per title, the time-trouble clock, the endgame and the prize trophy. The interactive board uses the very same piece shapes ([`web/src/world/pieces.json`](web/src/world/pieces.json)), drawn live with three.js.
+All artwork is hand-drawn **SVG** in code ([`web/src/app/art.js`](web/src/app/art.js)): the chess pieces, the hero board under a rising sun, the board map, the time-trouble clock, the endgame and the trophy. Every drawing takes its colors from the theme, and the whole site is one ~1 MB file with no image downloads.
 
 - **54 lessons in 12 openings**, starting with **Zero to Cluster**: computers, containers, images, nodes, clusters, Pods, ReplicaSets, Deployments, Services, ConfigMaps, namespaces and labels, explained from nothing with diagrams.
 - **A cluster simulator that talks like a real one.** Your YAML goes to a simulated 3-node KIND cluster that answers with real API-server errors, pod statuses (`CreateContainerConfigError`, `ImagePullBackOff`, `OOMKilled`, `Pending`…), events, endpoints and `curl` through ingress-nginx. Helm renders with a Go-template engine checked object-by-object against real `helm template` in CI; Terraform produces a plan.
@@ -56,7 +56,7 @@ The big pictures are **photoreal Blender renders** (Cycles, path-traced): the ho
 
 ```bash
 npm ci
-npm run build          # → web/dist/index.html (code + styles in one file) and web/dist/img/ (the renders)
+npm run build          # → web/dist/index.html (one self-contained file; open it in a browser)
 ```
 
 **Run lessons on a real cluster** (optional; needs Docker, kind, kubectl, helm, node, plus terraform for module 9):
@@ -76,9 +76,8 @@ See [`lab/README.md`](lab/README.md).
 web/src/engine/     YAML + HCL parsers, Helm (Go template) renderer, cluster simulator, grader
 web/src/content/    lessons/<NN-slug>/{lesson.md, checks.js, starter/, solution/}  ← single source of truth
 web/src/app/        UI (vanilla JS + CodeMirror 6), game rules, progress storage
-web/src/world/      the 3D board (three.js) and the shared chess piece shapes
-web/assets/         the Blender renders (WebP), made by scripts/render/
-scripts/            build, gen-lab (exports lessons to lab/), render/ (Blender scenes), CI helpers
+web/src/world/      the knight's tour (which square each module sits on)
+scripts/            build (single-file HTML), gen-lab (exports lessons to lab/), CI helpers
 lab/                apps, KIND config, Makefile, generated lessons, reference Helm chart, Terraform stack
 ```
 
@@ -99,22 +98,12 @@ A lesson is a folder: `lesson.md` (frontmatter + theory + `## Task`), `starter/`
 
 Live at **https://shreyasrkarthik.github.io/devops-dojo/** (Settings → Pages → Source: **GitHub Actions**). The `pages` workflow rebuilds and publishes `web/dist/index.html` on every push to `main`. On Pages, progress is stored in the browser (use Export/Import to move it between devices).
 
-## Re-rendering the images
-
-The renders are made from code with Blender's Python module, no Blender UI needed:
-
-```bash
-pip install bpy pillow
-scripts/render/render_all.sh     # ~40 min on 2 CPU cores; writes web/assets/*.webp
-python3 scripts/render/gambit.py hero /tmp/hero.png 32 0.5   # one scene, quick preview
-```
-
 ## Limitations (on purpose, and stated plainly)
 
 - The simulator models the behaviors these lessons teach. It isn't a full Kubernetes implementation, so for anything it doesn't model, the KIND path is the source of truth.
 - The Helm renderer supports the Go-template and Sprig functions real charts use most. Unsupported functions fail with Helm's own error text.
 - The Terraform "plan" is structural (references, variables, validation, providers, for_each expansion). `terraform validate` and the KIND workflow cover real provider behavior.
-- The photoreal pictures are still images rendered ahead of time. The interactive 3D board is drawn live in your browser, so it looks good but less photo-real than the renders. On slow GPUs it lowers its own quality automatically.
+- The artwork is flat illustration, not 3D. That was a deliberate choice: one consistent style, fast on any phone.
 - There is no shared leaderboard. GitHub Pages has no server, so your Elo and prizes are yours alone.
 - Your Second is scripted: it matches your error to a guiding question. It is not an AI chat.
 

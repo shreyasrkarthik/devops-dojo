@@ -35,17 +35,21 @@ test('mobile: lesson drawer opens and closes', async ({ page }) => {
   await expect(page.locator('.learn h1')).toContainText('cluster');
 });
 
-test('mobile: the 3D board shows all 12 openings inside the view and does not jump the page', async ({ page }) => {
+test('mobile: the board fits the screen, shows all 12 openings, and a tap jumps to its lessons', async ({ page }) => {
   await open(page, 'board');
-  await expect(page.locator('.w-label')).toHaveCount(12, { timeout: 20000 });
-  await page.waitForTimeout(800);
+  await expect(page.locator('.b-med')).toHaveCount(12);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
-  const box = await page.locator('#board3d').boundingBox();
-  for (const l of await page.locator('.w-label').all()) {
-    const b = await l.boundingBox();
-    expect(b.y).toBeGreaterThanOrEqual(box.y - 1);
-    expect(b.y + b.height).toBeLessThanOrEqual(box.y + box.height + 1);
+  const vw = page.viewportSize().width;
+  const box = await page.locator('.board-map svg').boundingBox();
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(vw + 1);
+  for (const m of await page.locator('.b-med .b-disc').all()) {
+    const b = await m.boundingBox();
+    expect(b.width).toBeGreaterThanOrEqual(24); // medallions stay tappable
     expect(b.x).toBeGreaterThanOrEqual(box.x - 1);
     expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width + 1);
   }
+  await page.locator('.b-med[data-mod="batch"]').click();
+  await expect(page.locator('details.bmod[data-mod="batch"]')).toHaveAttribute('open', '');
+  await expect.poll(() => page.locator('details.bmod[data-mod="batch"]').evaluate((d) => d.getBoundingClientRect().top)).toBeLessThan(page.viewportSize().height);
 });

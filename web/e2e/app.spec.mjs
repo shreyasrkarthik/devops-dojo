@@ -10,14 +10,15 @@ const answerAll = async (page, l, wrong = false) => {
 
 const eloOf = (xp) => `${800 + xp} Elo`;
 
-test('home renders the rendered hero, openings and Elo; no errors', async ({ page }) => {
+test('home renders the illustrated hero, openings and Elo; no errors', async ({ page }) => {
   const errors = await open(page);
   await expect(page.locator('.hero h1')).toContainText('one move at a time');
   await expect(page.locator('.opening')).toHaveCount(12);
   await expect(page.locator('#nav a')).toHaveCount(5);
   await expect(page.locator('.rn')).toHaveText('Novice');
   await expect(page.locator('.xpn')).toHaveText(eloOf(0));
-  await expect.poll(() => page.locator('.hero-img').evaluate((i) => i.complete && i.naturalWidth)).toBeGreaterThan(800);
+  await expect(page.locator('.hero-art svg use')).toHaveCount(8); // eight pieces on the hero board
+  await expect(page.locator('#logo svg')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -29,15 +30,33 @@ test('links from the old harbor version still land on the right pages', async ({
   await expect(page.locator('h1')).toContainText('Daily puzzle');
 });
 
-test('the 3D board shows all 12 openings and the side list navigates', async ({ page }) => {
+test('the board shows all 12 openings on a knight\'s tour and tapping one opens its lessons', async ({ page }) => {
   const errors = await open(page, 'board');
-  await expect(page.locator('.w-label')).toHaveCount(12, { timeout: 20000 });
-  await expect.poll(() => page.evaluate(() => window.__dojo.three?.frames || 0), { timeout: 20000 }).toBeGreaterThan(3);
-  await page.locator('.w-label[data-mod="helm"]').click({ force: true }); // labels drift with the camera
+  await expect(page.locator('.b-med')).toHaveCount(12);
+  await expect(page.locator('.b-med.cur')).toHaveAttribute('data-mod', 'basics');
+  await page.locator('.b-med[data-mod="helm"]').click();
   await expect(page.locator('details.bmod[data-mod="helm"]')).toHaveAttribute('open', '');
+  await expect(page.locator('.b-med[data-mod="helm"]')).toHaveClass(/sel/);
+  await page.locator('.b-med[data-mod="terraform"]').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('details.bmod[data-mod="terraform"]')).toHaveAttribute('open', '');
+  await page.locator('details.bmod[data-mod="helm"] summary').click();
   await page.locator('details.bmod[data-mod="helm"] a').first().click();
-  await expect(page.locator('.learn h1')).toHaveText(byId['chart-anatomy'].title, { timeout: 20000 }); // CI renders WebGL in software
+  await expect(page.locator('.learn h1')).toHaveText(byId['chart-anatomy'].title);
   expect(errors).toEqual([]);
+});
+
+test('light/dark: follows the device setting, the switch overrides it and is remembered', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await open(page);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  const darkBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await page.locator('[data-act=theme]').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).not.toBe(darkBg);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('[data-act=theme]')).toHaveAttribute('aria-label', 'Switch to dark theme');
 });
 
 test('starter fails, solution passes, Elo + first prize, progress survives reload', async ({ page }) => {
@@ -138,7 +157,7 @@ test('trophy cabinet: open a prize, buy kit, start a time bonus', async ({ page 
 test('incident lessons show time trouble; the boss is the endgame', async ({ page }) => {
   const errors = await open(page, 'incident-outage');
   await expect(page.locator('.trouble-banner')).toContainText('Endgame');
-  await expect.poll(() => page.locator('.trouble-banner img').evaluate((i) => i.complete && i.naturalWidth)).toBeGreaterThan(800);
+  await expect(page.locator('.trouble-banner svg')).toBeVisible();
   await page.goto(page.url().replace(/#.*/, '#incident-oom'));
   await expect(page.locator('.trouble-banner')).toContainText('Time trouble');
   expect(errors).toEqual([]);

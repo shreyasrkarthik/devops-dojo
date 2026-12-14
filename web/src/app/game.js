@@ -148,6 +148,28 @@ export function streak(days = [], today = new Date()) {
   return n;
 }
 
+/**
+ * The daily puzzle as concrete moves, so a chosen game is never a bare number:
+ * lessons solved today, plus the next unsolved lessons in course order that cover the Elo still needed.
+ * Uses each lesson's base Elo (a Time bonus or a revealed solution changes the real amount).
+ */
+export function puzzlePlan({ lessons, progress, goal, todayXp = 0, today = dayKey() }) {
+  const solvedToday = lessons.filter((l) => {
+    const p = progress.lessons[l.id];
+    return p?.status === 'passed' && p.passedAt && dayKey(new Date(p.passedAt)) === today;
+  });
+  const need = Math.max(0, goal - todayXp);
+  const next = [];
+  let sum = 0;
+  for (const l of lessons) {
+    if (sum >= need) break;
+    if (progress.lessons[l.id]?.status === 'passed') continue;
+    next.push(l);
+    sum += l.xp;
+  }
+  return { solvedToday, next, need, reachable: sum >= need };
+}
+
 /** Brilliancies (badges), computed from progress (never stored, so they can't drift). */
 export function badges({ lessons, modules, progress, game }) {
   const passed = (id) => progress.lessons[id]?.status === 'passed';

@@ -124,17 +124,31 @@ test('study lesson: wrong answers explain, right answers pass', async ({ page })
   expect(errors).toEqual([]);
 });
 
-test('daily puzzle: pick a game, win the prize when the target is met', async ({ page }) => {
+test('daily puzzle: picking a game lists real lessons; playing them fills the game and wins the prize', async ({ page }) => {
   await open(page, 'puzzle');
   await page.locator('[data-order=light]').click();
-  await expect(page.locator('.order.mine')).toBeVisible();
-  for (const id of ['why-kubernetes', 'containers', 'images']) { // 45 Elo: above the Blitz target on any date (30-40)
+  await expect(page.locator('#today-game')).toContainText('0 of');
+  const moves = page.locator('#today-game .movelist li');
+  expect(await moves.count()).toBeGreaterThanOrEqual(2);
+  await expect(moves.first()).toContainText(byId['why-kubernetes'].title);
+  await page.locator('[data-x=next-move]').click();
+  await expect(page.locator('.learn h1')).toHaveText(byId['why-kubernetes'].title);
+  await expect(page.locator('.daily-chip')).toContainText('Blitz · 0/');
+  await answerAll(page, byId['why-kubernetes']);
+  await expect(page.locator('.daily-chip')).toContainText('Blitz · 15/');
+  await expect(page.locator('#qnote')).toContainText('Next move');
+  await page.locator('#modal [data-close]').click({ timeout: 3000 }).catch(() => {});
+  await page.goto(page.url().replace(/#.*/, '#puzzle'));
+  await expect(page.locator('#today-game')).toContainText('Solved today');
+  for (const id of ['containers', 'images']) { // 45 Elo: above the Blitz target on any date (30-40)
     await page.goto(page.url().replace(/#.*/, `#${id}`));
     await answerAll(page, byId[id]);
     await page.locator('#modal [data-close]').click({ timeout: 3000 }).catch(() => {});
   }
   await page.goto(page.url().replace(/#.*/, '#puzzle'));
-  await expect(page.locator('.order.mine')).toContainText('won');
+  await expect(page.locator('#today-game h2')).toContainText('Won');
+  await page.goto(page.url().replace(/#.*/, '#home'));
+  await expect(page.locator('.cards3 .card').first()).toContainText('Won');
 });
 
 test('trophy cabinet: open a prize, buy kit, start a time bonus', async ({ page }) => {

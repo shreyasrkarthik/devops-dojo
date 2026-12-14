@@ -4,7 +4,7 @@ import { MODULES } from '../content/modules.js';
 import { grade } from '../engine/grade.js';
 import { Store, mergeProgress } from './storage.js';
 import { Editor } from './editor.js';
-import { RANKS, ITEMS, RARITY, rankFor, elo, dailyOrders, dayKey, totalXp, onLessonPassed, openCrate, buy, useItem, streak, badges } from './game.js';
+import { RANKS, ITEMS, RARITY, rankFor, elo, dailyOrders, dayKey, totalXp, onLessonPassed, openCrate, buy, useItem, streak, badges, puzzlePlan } from './game.js';
 import { pilotHint } from './pilot.js';
 import { sprite, logoMark, pieceImg, rankImg, scene, secondPortrait, tempoIcon, prizeIcon, itemIcon, brilliancy, boardMap, themeIcon } from './art.js';
 import { MODULE_PIECE, TOUR, squareName } from '../world/tour.js';
@@ -36,6 +36,17 @@ const modStats = (m) => { const ls = LESSONS.filter((l) => l.module === m.id); r
 const bonusLeft = () => Math.max(0, (G().tailwindUntil || 0) - Date.now());
 const greeting = () => { const h = new Date().getHours(); return h < 5 ? 'Late night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
 const isTrouble = (l) => l.module === 'incidents';
+/** Today's chosen game, its progress and its plan of lessons (null if none chosen). */
+function dailyGame() {
+  const today = dayKey();
+  const ord = G().orders?.date === today && G().orders.accepted ? G().orders : null;
+  if (!ord) return null;
+  const goal = dailyOrders(today).find((o) => o.id === ord.accepted);
+  if (!goal) return null;
+  const todayXp = G().xpDays?.[today] || 0;
+  return { ...goal, todayXp, won: !!ord.rewarded, plan: puzzlePlan({ lessons: LESSONS, progress: P(), goal: goal.goal, todayXp, today }) };
+}
+const moveRow = (l, done) => `<li class="${done ? 'solved' : ''}"><a href="#${l.id}"><span class="mv-ic">${done ? '✓' : ''}</span><span class="mv-t">${esc(l.title)}<small>${esc(MODULES.find((m) => m.id === l.module)?.title || '')} · ${TYPE_LABEL[l.type]}</small></span><em>${done ? `+${P().lessons[l.id]?.xpEarned ?? l.xp}` : `+${l.xp}`} Elo</em></a></li>`;
 const modPiece = (i, size, cls = '') => (MODULE_PIECE[i] === 'king' && i === MODULES.length - 1 ? pieceImg('king', size, 'ivory', cls) : pieceImg(MODULE_PIECE[i] || 'pawn', size, 'ivory', cls));
 
 // ---------------- theme (light / dark) ----------------
@@ -124,9 +135,13 @@ function renderHome() {
     ${scene('hero', 'hero-art', 'An orange chess king on a board under a rising sun, the black army waiting across it')}
   </section>
   <section class="cards3">
-    <a class="card" href="#puzzle"><h3>Daily puzzle</h3>${goal
-      ? `<p>${esc(goal.title)}: earn ${goal.goal} Elo today</p>${progressBar(Math.min(todayXp, goal.goal), goal.goal)}<small>${todayXp}/${goal.goal} Elo${ord.rewarded ? ' · prize won' : ''}</small>`
-      : `<p>Pick today's game: Blitz, Rapid or Classical.</p><small>Win it for a prize envelope</small>`}</a>
+    ${(() => {
+      const dg = dailyGame();
+      if (!dg) return `<a class="card" href="#puzzle"><h3>Daily puzzle</h3><p>Pick today's game: Blitz, Rapid or Classical.</p><small>Win it for a prize envelope</small></a>`;
+      if (dg.won) return `<a class="card" href="#cabinet"><h3>Daily puzzle · ${esc(dg.title)}</h3><p>Won. Your prize is waiting.</p>${progressBar(1, 1)}<small>Open it in the trophy cabinet</small></a>`;
+      const nxt = dg.plan.next[0];
+      return `<a class="card" href="${nxt ? `#${nxt.id}` : '#puzzle'}"><h3>Daily puzzle · ${esc(dg.title)}</h3><p>${nxt ? `Next move: ${esc(nxt.title)}` : `${dg.todayXp}/${dg.goal} Elo`}</p>${progressBar(Math.min(dg.todayXp, dg.goal), dg.goal)}<small>${dg.todayXp}/${dg.goal} Elo · ${dg.plan.need} to go</small></a>`;
+    })()}
     <a class="card" href="#${nl.id}"><h3>Current opening</h3><p>${esc(curMod.title)}</p>${progressBar(cm.done, cm.ls.length)}<small>${cm.done} of ${cm.ls.length} lessons</small></a>
     <a class="card" href="#cabinet"><h3>${r.next ? 'Next title' : 'Your title'}</h3><p>${r.next ? `${esc(r.nextName)} at ${elo(r.next)}` : esc(r.name)}</p>${progressBar(r.pct, 100)}<small>${r.next ? `${r.next - xp} Elo to go` : 'The top of the ladder'}</small></a>
   </section>
@@ -193,15 +208,30 @@ function renderPuzzle() {
   const today = dayKey();
   const ord = G().orders?.date === today ? G().orders : null;
   const todayXp = G().xpDays?.[today] || 0;
+  const g = dailyGame();
+  const allDone = passedCount() === LESSONS.length;
+  const game = g ? `<section class="game ${g.won ? 'won' : ''}" id="today-game">
+      <div class="game-head">${prizeIcon(g.crate, 72)}<div><p class="eye">Today's game · ${esc(g.title)}</p>
+        <h2>${g.won ? 'Won. Your prize is in the cabinet.' : `${Math.min(g.todayXp, g.goal)} of ${g.goal} Elo`}</h2>
+        ${progressBar(Math.min(g.todayXp, g.goal), g.goal)}
+        <p class="muted small">${g.won ? 'Keep playing if you like: every lesson still adds to your rating.' : `Solve lessons to earn Elo. ${g.plan.need} Elo to go${g.plan.next.length ? `, about ${g.plan.next.length} lesson${g.plan.next.length > 1 ? 's' : ''}` : ''}.`}</p></div>
+        ${g.won ? `<a class="btn" href="#cabinet">Open your prize</a>` : g.plan.next[0] ? `<a class="btn big" href="#${g.plan.next[0].id}" data-x="next-move">Play the next move</a>` : ''}</div>
+      ${!g.won && g.plan.next.length ? `<h3 class="mvh">Your moves for today</h3><ol class="movelist">${g.plan.next.map((l) => moveRow(l, false)).join('')}</ol>` : ''}
+      ${!g.won && !g.plan.reachable ? '<p class="note">There aren’t enough unsolved lessons left to reach this target. Every lesson you solve still counts toward your rating.</p>' : ''}
+      ${g.plan.solvedToday.length ? `<h3 class="mvh">Solved today</h3><ol class="movelist">${g.plan.solvedToday.map((l) => moveRow(l, true)).join('')}</ol>` : ''}
+    </section>` : '';
   $('#main').innerHTML = `<section class="page">
-    <header class="sec"><h1>Daily puzzle</h1><p>Choose today's game. Reach its Elo target and you win a prize envelope. A new day brings new games at midnight.</p></header>
-    <div class="orders">${dailyOrders(today).map((o) => {
+    <header class="sec"><h1>Daily puzzle</h1><p>${allDone && !g ? 'You have solved every lesson, so there is no Elo left to win today. Revisit any lesson for practice.' : 'Choose today\'s game. Each one is a set of real lessons; solve enough of them to reach its Elo target and win a prize envelope. New games arrive at midnight.'}</p></header>
+    ${game}
+    <div class="orders ${g ? 'chosen' : ''}">${dailyOrders(today).map((o) => {
       const mine = ord?.accepted === o.id;
+      const plan = puzzlePlan({ lessons: LESSONS, progress: P(), goal: o.goal, todayXp, today });
       return `<article class="order ${mine ? 'mine' : ''} r-${o.crate}">
-        ${prizeIcon(o.crate, 64)}
-        <h3>${esc(o.title)}</h3><p>${esc(o.blurb)}</p><p class="goal">Earn <b>${o.goal} Elo</b> today</p><p class="small">Prize: ${RARITY[o.crate].label}</p>
-        ${mine ? `${progressBar(Math.min(todayXp, o.goal), o.goal)}<p class="small">${todayXp}/${o.goal} Elo ${ord.rewarded ? '· won, prize in your cabinet' : ''}</p>`
-          : ord?.accepted ? '<p class="small muted">You already chose today’s game.</p>' : `<button class="btn" data-order="${o.id}">Play this</button>`}
+        ${prizeIcon(o.crate, g ? 44 : 64)}
+        <h3>${esc(o.title)}</h3><p>${esc(o.blurb)}</p><p class="goal">Earn <b>${o.goal} Elo</b> today</p>
+        <p class="small">${plan.next.length && !mine ? `About ${plan.next.length} lesson${plan.next.length > 1 ? 's' : ''}, starting with “${esc(plan.next[0].title)}”` : ''}</p><p class="small muted">Prize: ${RARITY[o.crate].label}</p>
+        ${mine ? '<p class="small chosen-tag">Your game today</p>'
+          : ord?.accepted ? '<p class="small muted">You already chose today’s game.</p>' : allDone ? '' : `<button class="btn" data-order="${o.id}">Play this</button>`}
       </article>`;
     }).join('')}</div>
     <p class="muted center">Earned today: <b>${todayXp} Elo</b>. Prizes also come from mastering an opening (tournament prize) and surviving time trouble (championship prize).</p>
@@ -254,6 +284,13 @@ function renderScoresheet() {
 }
 
 // ---------------- LESSON ----------------
+/** On lesson pages: today's game progress, linking back to the puzzle page. */
+function renderDailyChip() {
+  const el = $('#dailyChip');
+  if (!el) return;
+  const g = dailyGame();
+  el.innerHTML = g ? `<a class="daily-chip ${g.won ? 'won' : ''}" href="#puzzle" title="Today's game">${g.title} · ${g.won ? 'won' : `${Math.min(g.todayXp, g.goal)}/${g.goal} Elo`}</a>` : '';
+}
 const filesFor = (l) => ({ ...l.files, ...(P().lessons[l.id]?.files || {}) });
 
 function localPanel(l) {
@@ -285,7 +322,7 @@ function renderLesson(id) {
     <nav class="panes"><button data-pane="learn">Learn</button><button data-pane="code">${l.quiz ? 'Quiz' : 'Code'}</button>${l.quiz ? '' : '<button data-pane="output">Output</button>'}</nav>
     <article class="learn">
       ${trouble ? `<div class="trouble-banner">${scene(l.type === 'boss' ? 'endgame' : 'clock', 'tb-img', '')}<span>${l.type === 'boss' ? 'Endgame' : 'Time trouble'}</span></div>` : ''}
-      <div class="lbar"><button class="btn small ghost" data-act="drawer">☰ Lessons</button><span class="crumbs">Opening ${mi + 1} · ${esc(mod.title)} · move ${l.index + 1}/${LESSONS.length}</span></div>
+      <div class="lbar"><button class="btn small ghost" data-act="drawer">☰ Lessons</button><span class="crumbs">Opening ${mi + 1} · ${esc(mod.title)} · move ${l.index + 1}/${LESSONS.length}</span><span id="dailyChip"></span></div>
       <h1>${esc(l.title)}</h1>
       <p class="meta"><span class="tag t-${l.type}">${TYPE_LABEL[l.type]}</span><span class="xpv">${l.xp} Elo</span>${st?.status === 'passed' ? `<span class="tag t-done">Solved · +${st.xpEarned ?? l.xp} Elo</span>` : ''}</p>
       <div class="prose">${md(l.theory)}</div>
@@ -309,6 +346,7 @@ function renderLesson(id) {
     <aside class="pilot" id="pilot"></aside>
   </div>`;
   if (l.quiz) bindQuiz(l); else mountEditor(l);
+  renderDailyChip();
   renderPilot();
   renderTop(); renderDrawer();
   window.scrollTo(0, 0);
@@ -370,7 +408,8 @@ function renderOut() {
   if (!r) return;
   if (S.outTab !== 'checks') { body.innerHTML = `<pre class="term">${colorize(r.outputs[S.outTab] || '')}</pre>`; return; }
   const l = S.lesson, st = P().lessons[l.id];
-  body.innerHTML = `${r.passed ? `<div class="win"><b>Checkmate.</b> ${st?.xpEarned != null ? `+${st.xpEarned} Elo` : ''}${st?.revealed && !st?.spyglass ? ' (half: solution shown)' : ''} ${LESSONS[l.index + 1] ? `<a class="btn small" href="#${LESSONS[l.index + 1].id}">Next lesson →</a>` : ''}</div>` : ''}
+  const dg = dailyGame(), nextUp = dg && !dg.won && dg.plan.next[0] ? dg.plan.next[0] : LESSONS[l.index + 1];
+  body.innerHTML = `${r.passed ? `<div class="win"><b>Checkmate.</b> ${st?.xpEarned != null ? `+${st.xpEarned} Elo` : ''}${st?.revealed && !st?.spyglass ? ' (half: solution shown)' : ''}${dg ? ` <span class="small">· ${dg.title} ${dg.won ? 'won' : `${Math.min(dg.todayXp, dg.goal)}/${dg.goal}`}</span>` : ''} ${nextUp ? `<a class="btn small" href="#${nextUp.id}">${dg && !dg.won ? 'Next move' : 'Next lesson'} →</a>` : ''}</div>` : ''}
     <ul class="checks">${r.results.map((c) => `<li class="${c.pass ? 'pass' : 'fail'}"><span class="ic">${c.pass ? '✓' : '✗'}</span><div><span class="cmsg">${inline(c.msg)}</span>
       ${!c.pass && c.detail ? `<pre class="cd">${esc(c.detail)}</pre>` : ''}${!c.pass && c.hint ? `<details class="hint"><summary>Hint</summary>${md(c.hint)}</details>` : ''}</div></li>`).join('')}</ul>`;
 }
@@ -381,7 +420,9 @@ function celebratePass(l, extraLessonPatch = {}) {
   store.patchLesson(l.id, { ...extraLessonPatch, status: 'passed', passedAt: P().lessons[l.id]?.passedAt || Date.now(), ...res.lessonPatch, touch: true });
   if (Object.keys(res.gamePatch).length) store.patchGame(res.gamePatch);
   const xpE = res.events.find((e) => e.type === 'xp');
-  if (xpE) toast(`<b>+${xpE.xp} Elo</b>${xpE.tailwind ? ' · time bonus ×2' : ''}${xpE.revealed ? ' · half (solution shown)' : ''}`);
+  const dg = dailyGame();
+  if (xpE) toast(`<b>+${xpE.xp} Elo</b>${xpE.tailwind ? ' · time bonus ×2' : ''}${xpE.revealed ? ' · half (solution shown)' : ''}${dg ? `<br><span class="small">${dg.title}: ${dg.won ? 'won!' : `${Math.min(dg.todayXp, dg.goal)}/${dg.goal} Elo`}</span>` : ''}`);
+  renderDailyChip();
   const crates = res.events.filter((e) => e.type === 'crate').map((e) => e.crate);
   const rank = res.events.find((e) => e.type === 'rank');
   if (rank || crates.length) setTimeout(() => rewardDialog(rank?.rank, crates), 700);
@@ -438,7 +479,8 @@ function bindQuiz(l) {
     else store.patchLesson(l.id, { quiz: S.quizPick, attempts: (prev.attempts || 0) + 1, touch: true, status: prev.status === 'passed' ? 'passed' : 'started' });
     form.closest('.bench').outerHTML = quizHtml(l);
     bindQuiz(l);
-    $('#qnote').innerHTML = all ? `<b>All correct.</b> ${LESSONS[l.index + 1] ? `<a class="btn small" href="#${LESSONS[l.index + 1].id}">Next lesson →</a>` : ''}` : `${right}/${l.quiz.length} correct. Read the explanations, then try again.`;
+    const dg = dailyGame(), nextUp = dg && !dg.won && dg.plan.next[0] ? dg.plan.next[0] : LESSONS[l.index + 1];
+    $('#qnote').innerHTML = all ? `<b>All correct.</b> ${nextUp ? `<a class="btn small" href="#${nextUp.id}">${dg && !dg.won ? 'Next move' : 'Next lesson'} →</a>` : ''}` : `${right}/${l.quiz.length} correct. Read the explanations, then try again.`;
     renderTop(); renderDrawer();
   });
 }
@@ -568,7 +610,13 @@ document.addEventListener('click', (e) => {
   if (t.dataset.file) { S.activeFile = t.dataset.file; editor.show(S.activeFile); renderFileTabs(); if (S.result) editor.diagnose(S.result.errors || []); return; }
   if (t.dataset.otab) { S.outTab = t.dataset.otab; renderOut(); return; }
   if (t.dataset.pane && t.closest('.panes')) { setPane(t.dataset.pane); return; }
-  if (t.dataset.order) { store.patchGame({ orders: { date: dayKey(), accepted: t.dataset.order, rewarded: false } }); toast('Game on. Good luck.'); renderPuzzle(); return; }
+  if (t.dataset.order) {
+    store.patchGame({ orders: { date: dayKey(), accepted: t.dataset.order, rewarded: false } });
+    toast('Game on. Here are your moves.');
+    renderPuzzle();
+    $('#today-game')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
   if (t.dataset.open) { openCrateDialog(t.dataset.open); return; }
   if (t.dataset.buy) { const p = buy(G(), t.dataset.buy); if (p) { store.patchGame(p); toast(`Bought an ${ITEMS[t.dataset.buy].name}.`); renderCabinet(); } return; }
   if (t.dataset.use) { const p = useItem(G(), t.dataset.use); if (p) { store.patchGame(p); toast('Time bonus started: double Elo for 30 minutes.'); renderCabinet(); } return; }

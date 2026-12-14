@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rankFor, elo, RANKS, ITEMS, RARITY, dailyOrders, onLessonPassed, openCrate, buy, useItem, emptyGame, streak, badges, TAILWIND_MS } from '../src/app/game.js';
+import { rankFor, elo, RANKS, ITEMS, RARITY, puzzlePlan, dailyOrders, onLessonPassed, openCrate, buy, useItem, emptyGame, streak, badges, TAILWIND_MS } from '../src/app/game.js';
 import { TOUR, MODULE_PIECE } from '../src/world/tour.js';
 import { MODULES } from '../src/content/modules.js';
 import { pilotHint } from '../src/app/pilot.js';
@@ -94,4 +94,24 @@ test('pilot asks a question first, then nudges, never prints solutions', () => {
   assert.match(pilotHint({}, res, 0).text, /side by side/);
   assert.match(pilotHint({}, res, 1).text, /count their pods/);
   assert.equal(pilotHint({}, { results: [{ pass: true }], outputs: {} }, 0).done, true);
+});
+
+test('daily puzzle plan: next unsolved lessons cover the Elo still needed; solved-today listed', () => {
+  const L = [{ id: 'a', xp: 15 }, { id: 'b', xp: 15 }, { id: 'c', xp: 20 }, { id: 'd', xp: 25 }];
+  const today = '2026-12-13';
+  const noon = new Date('2026-12-13T12:00:00').getTime(), yesterday = new Date('2026-12-12T12:00:00').getTime();
+  let p = puzzlePlan({ lessons: L, progress: { lessons: {} }, goal: 40, todayXp: 0, today });
+  assert.deepEqual(p.next.map((l) => l.id), ['a', 'b', 'c']);
+  assert.equal(p.need, 40);
+  assert.ok(p.reachable);
+  const progress = { lessons: { a: { status: 'passed', passedAt: yesterday }, b: { status: 'passed', passedAt: noon, xpEarned: 15 } } };
+  p = puzzlePlan({ lessons: L, progress, goal: 40, todayXp: 15, today });
+  assert.deepEqual(p.solvedToday.map((l) => l.id), ['b']);
+  assert.deepEqual(p.next.map((l) => l.id), ['c', 'd']);
+  assert.equal(p.need, 25);
+  p = puzzlePlan({ lessons: L, progress, goal: 40, todayXp: 40, today });
+  assert.deepEqual(p.next, []);
+  assert.equal(p.need, 0);
+  p = puzzlePlan({ lessons: L, progress, goal: 200, todayXp: 0, today });
+  assert.equal(p.reachable, false);
 });

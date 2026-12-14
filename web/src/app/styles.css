@@ -171,6 +171,22 @@ button{font:inherit;color:inherit}
 .order h3{margin:8px 0 0;font-size:30px}.order p{margin:0}.order .goal{font-size:17px;margin:6px 0}.order .btn{margin-top:auto}
 .order .bar{width:100%}
 .order.mine{border-color:var(--orange);box-shadow:0 0 0 3px #d9775724}
+.game{scroll-margin-top:84px;margin:4px 0 22px;padding:24px;border-radius:24px;background:var(--card);border:1.5px solid var(--orange);box-shadow:var(--shadow)}
+.game.won{border-color:var(--ink)}
+.game-head{display:flex;gap:20px;align-items:center}.game-head>div{flex:1}.game-head h2{font-size:34px;margin:2px 0 0}.game-head .eye{margin:0}.game-head .btn{flex:none}
+.mvh{margin:22px 0 8px;font:600 12px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.movelist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.movelist a{display:flex;align-items:center;gap:14px;padding:12px 16px;border-radius:16px;background:var(--bg2);border:1px solid var(--line);text-decoration:none;transition:border-color .15s}
+.movelist a:hover{border-color:var(--orange)}
+.mv-ic{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:2px solid var(--line2);font-weight:800;font-size:14px;flex:none}
+.movelist li:first-child:not(.solved) .mv-ic{border-color:var(--orange);background:var(--tint)}
+.solved .mv-ic{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}.solved .mv-t{color:var(--muted)}
+.mv-t{flex:1;font-weight:600}.mv-t small{display:block;font-weight:400;color:var(--muted);font-size:13px}
+.movelist em{font-style:normal;font-weight:600;color:var(--orange3);white-space:nowrap}
+.game .note{margin:14px 0 0;padding:10px 14px;border-radius:12px;background:var(--tint);font-size:14px}
+.orders.chosen .order:not(.mine){opacity:.62}.chosen-tag{font-weight:600;color:var(--orange3)}
+.daily-chip{margin-left:auto;padding:4px 12px;border-radius:999px;border:1.5px solid var(--orange);color:var(--orange3);font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap}
+.daily-chip.won{border-color:var(--ink);color:var(--ink)}
 .holdgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
 .panel.wide{grid-column:1/-1}
 .crates{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
@@ -305,6 +321,7 @@ button{font:inherit;color:inherit}
   .board-title h1{font-size:32px}
   .b-tag{display:none}.b-num circle{r:16px}.b-num text{font-size:17px}
   .orders,.holdgrid{grid-template-columns:minmax(0,1fr)}
+  .game{padding:18px}.game-head{flex-wrap:wrap}.game-head h2{font-size:28px}.game-head .btn{flex:1 1 100%}.lbar{flex-wrap:wrap}
   .banner{grid-template-columns:110px minmax(0,1fr);gap:16px}.banner-img{width:110px;height:110px}
   .lesson{display:block;height:auto}
   .panes{display:flex;position:sticky;top:66px;z-index:30;background:var(--bg2);border-bottom:1px solid var(--line);padding:6px;gap:6px}

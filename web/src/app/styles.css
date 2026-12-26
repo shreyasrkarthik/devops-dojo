@@ -278,7 +278,7 @@ button{font:inherit;color:inherit}
 .master .grid{padding-bottom:46px}
 .setup{grid-column:span 2;padding:20px 22px;border-radius:20px;border:1.5px dashed var(--line2)}.setup h3{font-size:22px}.setup p{margin:0 0 10px;color:var(--muted);font-size:14.5px}
 pre.cmd{background:#1b1a18;color:#e8e6dc;border-radius:12px;padding:12px 14px;margin:0 0 10px;font-size:12.5px;line-height:1.6;overflow-x:auto}
-.steps{position:sticky;top:-18px;z-index:5;display:flex;gap:6px;overflow-x:auto;margin:0 -6px 22px;padding:10px 6px;background:var(--bg2);border-bottom:1px solid var(--line)}
+.steps{position:sticky;top:-18px;z-index:5;display:flex;flex-wrap:wrap;gap:6px;margin:0 -6px 22px;padding:10px 6px;background:var(--bg2);border-bottom:1px solid var(--line)}
 .steps button{flex:none;display:flex;align-items:center;gap:7px;min-height:36px;padding:0 13px 0 6px;border-radius:999px;border:1px solid var(--line2);background:var(--card);font-size:13.5px;font-weight:600;cursor:pointer;color:var(--ink2)}
 .steps button:hover{border-color:var(--orange);color:var(--orange3)}.steps span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--on-ink);font-size:12px}
 .q legend b{font-weight:inherit}

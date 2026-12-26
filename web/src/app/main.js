@@ -338,7 +338,7 @@ function explainHtml(l) {
   const e = l.explain;
   return `<section class="mstep explain" id="step5">${stepHead(5, 'Explain', 'If you can run it but not explain it, an interviewer sees no difference.')}
     <blockquote class="iq">${inline(e.question)}</blockquote>
-    <p>Say your answer out loud for two minutes, then write the key points here. It stays in your browser.</p>
+    <p>Say your answer out loud for two minutes, then write the key points here. It is saved with your progress.</p>
     <div class="clockrow"><button class="btn small" data-act="talk">Start 2:00</button><span id="talk" role="timer" aria-live="off"></span></div>
     <textarea id="explain" rows="6" placeholder="My answer, in short points">${esc(text)}</textarea>
     ${shown ? `<div class="answers"><article><h3>A senior answer</h3><ul>${e.senior.map((x) => `<li>${inline(x)}</li>`).join('')}</ul></article>

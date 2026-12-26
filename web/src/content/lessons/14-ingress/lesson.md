@@ -35,5 +35,20 @@ Things that bite people:
 - In KIND, the controller listens on the control-plane node's ports 80/443, which the cluster config maps to your laptop. That's why `curl http://orders.localtest.me` works locally.
 - The Gateway API (`HTTPRoute`) is the successor to Ingress, and many new platforms use it. The concepts transfer directly.
 
+#### Read this before you copy it to work
+The `ingress-nginx` project was **retired in March 2026**. It gets no more releases, not even for security holes. We still use its last version here because millions of clusters run it and you will meet it on the job, but don't choose it for something new. The replacement is the **Gateway API**, where the same rule looks like this:
+
+```yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: { name: orders-api }
+spec:
+  parentRefs: [{ name: public }]          # the Gateway, usually owned by the platform team
+  hostnames: ["orders.localtest.me"]
+  rules:
+    - backendRefs: [{ name: orders-api, port: 80 }]
+```
+The big idea: the platform team owns the **Gateway** (ports, certificates), and each app team owns its **HTTPRoute**. With Ingress, both jobs were squeezed into one object.
+
 ## Task
 Create Ingress `orders-api` for host `orders.localtest.me`, path `/` (`Prefix`), class `nginx`, routing to Service `orders-api` port `80`.

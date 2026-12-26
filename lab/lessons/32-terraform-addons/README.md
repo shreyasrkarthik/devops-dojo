@@ -9,7 +9,7 @@ resource "helm_release" "ingress_nginx" {
   name             = "ingress-nginx"
   repository       = "https://kubernetes.github.io/ingress-nginx"
   chart            = "ingress-nginx"
-  version          = "4.12.0"          # PIN the chart version
+  version          = "4.15.1"          # PIN the chart version
   namespace        = "ingress-nginx"
   create_namespace = true
   wait             = true              # wait for pods to be Ready
@@ -34,7 +34,7 @@ That's the "terraform add-ons per environment" idea: the same resource, with env
 ## Task
 
 Complete `addons.tf` for the KIND cluster:
-1. **ingress-nginx**: pin chart `4.12.0`, namespace `ingress-nginx` (create it), `wait = true`, `atomic = true`. Values: `controller.hostPort.enabled = true`, `controller.service.type = "NodePort"`, `controller.nodeSelector = { "ingress-ready" = "true" }`, plus a toleration for `node-role.kubernetes.io/control-plane` (operator `Exists`, effect `NoSchedule`).
-2. **metrics-server**: repo `https://kubernetes-sigs.github.io/metrics-server/`, chart `metrics-server` pinned to `3.12.2`, namespace `kube-system`, with `args = ["--kubelet-insecure-tls"]`.
+1. **ingress-nginx**: pin chart `4.15.1`, namespace `ingress-nginx` (create it), `wait = true`, `atomic = true`. Values: `controller.hostPort.enabled = true`, `controller.service.type = "NodePort"`, `controller.nodeSelector = { "ingress-ready" = "true" }`, plus a toleration for `node-role.kubernetes.io/control-plane` (operator `Exists`, effect `NoSchedule`).
+2. **metrics-server**: repo `https://kubernetes-sigs.github.io/metrics-server/`, chart `metrics-server` pinned to `3.14.0`, namespace `kube-system`, with `args = ["--kubelet-insecure-tls"]`.
 
 Check your work offline: `make check L=32-terraform-addons`, then `make apply L=32-terraform-addons && make verify L=32-terraform-addons`.

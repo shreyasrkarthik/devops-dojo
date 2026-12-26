@@ -1,11 +1,11 @@
-# 1 control-plane + 2 workers, like the simulator.
+# 1 control-plane + 2 workers, like the simulator. Needs kind >= 0.33 and Docker on cgroup v2.
 # Ports 80/443 on your machine → ingress-nginx on the control-plane node.
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 name: dojo
 nodes:
   - role: control-plane
-    image: kindest/node:v1.32.2
+    image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
     kubeadmConfigPatches:
       - |
         kind: InitConfiguration
@@ -20,6 +20,6 @@ nodes:
         hostPort: 443
         protocol: TCP
   - role: worker
-    image: kindest/node:v1.32.2
+    image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
   - role: worker
-    image: kindest/node:v1.32.2
+    image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5

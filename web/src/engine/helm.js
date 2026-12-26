@@ -372,7 +372,7 @@ export async function renderChart(files, { env = null, release = 'orders-api', n
     Values: values,
     Release: { Name: release, Namespace: namespace, Service: 'Helm', IsInstall: true, IsUpgrade: false, Revision: 1 },
     Chart: { Name: chart.name, Version: chart.version, AppVersion: chart.appVersion, ApiVersion: chart.apiVersion },
-    Capabilities: { KubeVersion: { Version: 'v1.32.2', Major: '1', Minor: '32' } },
+    Capabilities: { KubeVersion: { Version: 'v1.37.0', Major: '1', Minor: '37' } },
     Template: { BasePath: `${chart.name}/templates` },
   };
   const tplFiles = Object.fromEntries(Object.entries(files).filter(([k]) => k.startsWith('templates/')));

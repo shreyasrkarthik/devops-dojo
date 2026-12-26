@@ -34,6 +34,7 @@ type Config struct {
 	ConfigPath        string
 	StartupDelay      time.Duration
 	ShutdownDelay     time.Duration
+	LabSwitches       bool
 	FileConfig        map[string]string
 }
 
@@ -66,6 +67,7 @@ func LoadConfig(env func(string) (string, bool)) (Config, error) {
 	}
 	c.RequireDBPassword = get("REQUIRE_DB_PASSWORD", "false") == "true"
 	c.DBPassword, _ = env("DB_PASSWORD")
+	c.LabSwitches = get("LAB_SWITCHES", "false") == "true"
 	if c.RequireDBPassword && c.DBPassword == "" {
 		return c, errors.New("DB_PASSWORD is required when REQUIRE_DB_PASSWORD=true")
 	}
@@ -106,6 +108,7 @@ type Server struct {
 	requests atomic.Int64
 	hostname string
 	log      *slog.Logger
+	lab      labState
 }
 
 func NewServer(cfg Config, log *slog.Logger) *Server {
@@ -146,6 +149,9 @@ func (s *Server) Routes() http.Handler {
 			"db_password_set": s.cfg.DBPassword != "", "file_config": s.cfg.FileConfig,
 		})
 	})
+	if s.cfg.LabSwitches {
+		s.labRoutes(mux)
+	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" && !strings.HasPrefix(r.URL.Path, "/orders") {
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
@@ -193,6 +199,9 @@ func printEnv() {
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "load" {
+		os.Exit(runLoad(os.Args[2:], os.Stdout))
+	}
 	showEnv := flag.Bool("print-env", false, "print the environment (secrets redacted) and exit")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Parse()

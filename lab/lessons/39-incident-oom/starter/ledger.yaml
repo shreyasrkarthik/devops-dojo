@@ -28,6 +28,8 @@ spec:
           env:
             - name: JAVA_TOOL_OPTIONS
               value: "-Xmx512m"
+            - name: CACHE_WARM_MB      # after startup, load 250 MiB of recent entries into the heap
+              value: "250"
           resources:
             requests: { cpu: 250m, memory: 200M }
             limits: { memory: 200M }

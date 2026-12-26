@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Reads web/src/content/lessons/<NN-slug>/ and writes web/src/content/generated.js
 // Each lesson dir: lesson.md (frontmatter + theory + "## Task"), checks.js,
-// starter/ and solution/ (any files, nested dirs allowed).
+// starter/ and solution/ (any files, nested dirs allowed). Optional: a "## Over the board" section
+// after the task (commands for a real KIND cluster) and broken/ (manifests that fail on purpose).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,8 +37,10 @@ export function loadLessons() {
       const mm = line.match(/^(\w+):\s*(.*)$/);
       if (mm) meta[mm[1]] = /^\d+$/.test(mm[2]) ? Number(mm[2]) : mm[2].replace(/^"(.*)"$/, '$1');
     }
-    const [theory, task = ''] = m[2].split(/\n## Task\n/);
-    lessons.push({ dir: name, ...meta, theory: theory.trim(), task: task.trim(), files: readTree(path.join(ld, 'starter')), solution: readTree(path.join(ld, 'solution')), hasChecks: fs.existsSync(path.join(ld, 'checks.js')) });
+    const [theory, rest = ''] = m[2].split(/\n## Task\n/);
+    const [task, board = ''] = rest.split(/\n## Over the board\n/);
+    const broken = readTree(path.join(ld, 'broken'));
+    lessons.push({ dir: name, ...meta, theory: theory.trim(), task: task.trim(), ...(board ? { board: board.trim() } : {}), ...(Object.keys(broken).length ? { broken } : {}), files: readTree(path.join(ld, 'starter')), solution: readTree(path.join(ld, 'solution')), hasChecks: fs.existsSync(path.join(ld, 'checks.js')) });
   }
   return lessons;
 }

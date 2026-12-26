@@ -15,9 +15,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * ledger — the Java service in DevOps Dojo.
  *   java -jar ledger.jar server   → HTTP on :8081, appends to $DATA_DIR/ledger.log (StatefulSet)
+ *                                   also /export, /events and /memory, used by the memory labs
  *   java -jar ledger.jar report   → prints a summary and exits 0 (Job / CronJob)
  */
 public final class Main {
+    static final int MAX_EVENT_BYTES = 64 * 1024;
     static final AtomicBoolean READY = new AtomicBoolean(false);
 
     public static void main(String[] args) throws Exception {
@@ -53,7 +55,7 @@ public final class Main {
     static void server(Settings s) throws IOException {
         Ledger ledger = new Ledger(s.dataDir, s.pod);
         HttpServer http = HttpServer.create(new InetSocketAddress(s.port), 0);
-        http.setExecutor(Executors.newFixedThreadPool(8));
+        http.setExecutor(Executors.newFixedThreadPool(s.workers));
         http.createContext("/health/live", ex -> send(ex, 200, "{\"status\":\"ok\"}"));
         http.createContext("/health/ready", ex -> send(ex, READY.get() ? 200 : 503, READY.get() ? "{\"status\":\"ready\"}" : "{\"status\":\"starting\"}"));
         http.createContext("/entries", ex -> {
@@ -71,6 +73,35 @@ public final class Main {
                 send(ex, 400, "{\"error\":\"body must be an amount, e.g. 12.50\"}");
             }
         });
+        Intake intake = new Intake(s.queueLimit, 5);
+        intake.start();
+        WarmCache cache = new WarmCache();
+        cache.start(s.cacheWarmMb);
+        http.createContext("/export", ex -> {
+            int rows = queryInt(ex, "rows", 1000, Export.MAX_ROWS);
+            ex.getResponseHeaders().set("Content-Type", "text/csv");
+            if (s.exportMode.equals("stream")) {
+                ex.sendResponseHeaders(200, 0); // 0 = length unknown: send in chunks
+                Export.stream(rows, ex.getResponseBody());
+            } else {
+                byte[] all = Export.buffer(rows);
+                ex.sendResponseHeaders(200, all.length);
+                try (OutputStream os = ex.getResponseBody()) { os.write(all); }
+            }
+        });
+        http.createContext("/events", ex -> {
+            if (!"POST".equals(ex.getRequestMethod())) { send(ex, 405, "{\"error\":\"use POST\"}"); return; }
+            byte[] body = ex.getRequestBody().readNBytes(MAX_EVENT_BYTES + 1); // never trust the caller's size
+            if (body.length > MAX_EVENT_BYTES) { send(ex, 413, "{\"error\":\"event larger than 64 KiB\"}"); return; }
+            if (intake.offer(body)) { send(ex, 202, "{\"queued\":true}"); return; }
+            ex.getResponseHeaders().set("Retry-After", "1");
+            send(ex, 429, "{\"error\":\"queue is full, try again\"}");
+        });
+        http.createContext("/memory", ex -> {
+            Runtime r = Runtime.getRuntime();
+            send(ex, 200, String.format(Locale.ROOT, "{\"heapUsedMi\":%d,\"heapMaxMi\":%d,\"queueDepth\":%d,\"cacheMi\":%d}",
+                (r.totalMemory() - r.freeMemory()) >> 20, r.maxMemory() >> 20, intake.depth(), cache.loadedMb()));
+        });
         http.createContext("/", ex -> {
             if (!"/".equals(ex.getRequestURI().getPath())) { send(ex, 404, "{\"error\":\"not found\"}"); return; }
             send(ex, 200, String.format(Locale.ROOT, "{\"service\":\"ledger\",\"pod\":\"%s\",\"currency\":\"%s\",\"entries\":%d}", s.pod, s.currency, ledger.entries().size()));
@@ -84,6 +115,17 @@ public final class Main {
         READY.set(true);
         long maxHeapMi = Runtime.getRuntime().maxMemory() / (1024 * 1024);
         System.out.printf(Locale.ROOT, "ledger: listening on :%d, data=%s, currency=%s, maxHeap=%dMi, pod=%s%n", s.port, ledger.file(), s.currency, maxHeapMi, s.pod);
+    }
+
+    /** Reads ?name=N, falling back to def and never going above max. */
+    static int queryInt(HttpExchange ex, String name, int def, int max) {
+        String q = ex.getRequestURI().getQuery();
+        if (q != null) for (String kv : q.split("&")) {
+            if (kv.startsWith(name + "=")) {
+                try { return Math.max(0, Math.min(max, Integer.parseInt(kv.substring(name.length() + 1)))); } catch (NumberFormatException ignored) { return def; }
+            }
+        }
+        return def;
     }
 
     static void send(HttpExchange ex, int code, String json) throws IOException {

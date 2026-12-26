@@ -13,11 +13,24 @@ const moduleIds = new Set(MODULES.map((m) => m.id));
 for (const lesson of LESSONS) {
   test(`${lesson.dir}: metadata`, () => {
     assert.ok(moduleIds.has(lesson.module), `unknown module ${lesson.module}`);
-    assert.ok(['code', 'debug', 'quiz', 'boss', 'concept'].includes(lesson.type));
+    assert.ok(['code', 'debug', 'quiz', 'boss', 'concept', 'master'].includes(lesson.type));
     assert.ok(lesson.theory.length > 200, 'theory too short');
     assert.ok(lesson.task.length > 20, 'task missing ("## Task" section)');
     assert.ok(lesson.xp > 0);
   });
+  if (lesson.type === 'master') {
+    test(`${lesson.dir}: has every step of a master game`, () => {
+      assert.ok(lesson.board?.length > 400, 'needs an "## Over the board" section');
+      assert.ok(lesson.local?.verify?.length, 'needs a real-cluster verify');
+      assert.ok(lesson.predict?.length >= 3);
+      for (const q of lesson.predict) {
+        assert.ok(q.options.length >= 3 && q.answer >= 0 && q.answer < q.options.length, q.q);
+        assert.ok(q.explain.length > 40);
+      }
+      const e = lesson.explain;
+      assert.ok(e.question && e.senior.length >= 3 && e.staff.length >= 3 && e.rubric.length >= 5);
+    });
+  }
   if (lesson.quiz) {
     test(`${lesson.dir}: quiz is well-formed`, () => {
       assert.ok(lesson.quiz?.length >= 3, 'quiz needs ≥3 questions');

@@ -15,9 +15,28 @@ public final class Settings {
     public final String currency;
     public final long flushIntervalMs;
     public final String pod;
+    /** HTTP worker threads. */
+    public final int workers;
+    /** "buffer" builds an export in memory first; "stream" sends it row by row. */
+    public final String exportMode;
+    /** Most events allowed to wait in memory; 0 = no limit. */
+    public final int queueLimit;
+    /** Size of the in-heap cache that fills after startup; 0 = no cache. */
+    public final int cacheWarmMb;
 
-    private Settings(int port, Path dataDir, String currency, long flushIntervalMs, String pod) {
+    private Settings(int port, Path dataDir, String currency, long flushIntervalMs, String pod, Map<String, String> env) {
         this.port = port; this.dataDir = dataDir; this.currency = currency; this.flushIntervalMs = flushIntervalMs; this.pod = pod;
+        this.workers = positive(env, "WORKERS", 8, 1);
+        this.queueLimit = positive(env, "QUEUE_LIMIT", 0, 0);
+        this.cacheWarmMb = positive(env, "CACHE_WARM_MB", 0, 0);
+        this.exportMode = env.getOrDefault("EXPORT_MODE", "buffer");
+        if (!exportMode.equals("buffer") && !exportMode.equals("stream")) throw new IllegalArgumentException("EXPORT_MODE must be buffer or stream, got " + exportMode);
+    }
+
+    private static int positive(Map<String, String> env, String key, int def, int min) {
+        int n = Integer.parseInt(env.getOrDefault(key, String.valueOf(def)));
+        if (n < min) throw new IllegalArgumentException(key + " must be at least " + min);
+        return n;
     }
 
     public static Settings load(Map<String, String> env) throws IOException {
@@ -31,6 +50,6 @@ public final class Settings {
         String currency = env.getOrDefault("LEDGER_CURRENCY", p.getProperty("ledger.currency", "USD"));
         long flush = Long.parseLong(p.getProperty("ledger.flush-interval-ms", "1000"));
         String pod = env.getOrDefault("HOSTNAME", "local");
-        return new Settings(port, dataDir, currency, flush, pod);
+        return new Settings(port, dataDir, currency, flush, pod, env);
     }
 }

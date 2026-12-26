@@ -6,7 +6,7 @@ helm repo add ingress-nginx https://kubernetes.github.io/ingress-nginx >/dev/nul
 helm repo add metrics-server https://kubernetes-sigs.github.io/metrics-server/ >/dev/null 2>&1 || true
 helm repo update >/dev/null
 helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx --kube-context "$CTX" \
-  --version 4.12.0 --namespace ingress-nginx --create-namespace --wait --timeout 10m \
+  --version 4.15.1 --namespace ingress-nginx --create-namespace --wait --timeout 10m \
   --set controller.hostPort.enabled=true \
   --set controller.service.type=NodePort \
   --set-string 'controller.nodeSelector.ingress-ready=true' \
@@ -17,6 +17,6 @@ helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx --kube-context 
   --set-string 'controller.extraArgs.publish-status-address=localhost'
 # KIND kubelets use self-signed certs → --kubelet-insecure-tls (never on a real cluster)
 helm upgrade --install metrics-server metrics-server/metrics-server --kube-context "$CTX" \
-  --version 3.12.2 --namespace kube-system --wait --timeout 5m \
+  --version 3.14.0 --namespace kube-system --wait --timeout 5m \
   --set 'args[0]=--kubelet-insecure-tls'
-echo "add-ons ready: ingress-nginx 4.12.0, metrics-server 3.12.2"
+echo "add-ons ready: ingress-nginx 4.15.1, metrics-server 3.14.0"

@@ -9,7 +9,7 @@ import { unknownFields, API_VERSIONS, RESOURCE_NAMES, NAMESPACED_EXEMPT } from '
 
 export const APPS = {
   'devops-dojo/orders-api': { local: true, port: 8080, paths: ['/', '/healthz', '/readyz', '/metrics', '/config'], minMemMi: 12, kind: 'server' },
-  'devops-dojo/ledger': { local: true, port: 8081, paths: ['/', '/health/live', '/health/ready', '/entries'], minMemMi: 200, kind: 'java' },
+  'devops-dojo/ledger': { local: true, port: 8081, paths: ['/', '/health/live', '/health/ready', '/entries', '/export', '/events', '/memory'], minMemMi: 200, kind: 'java' },
   nginx: { port: 80, paths: ['/'], minMemMi: 4, kind: 'server' },
   busybox: { port: null, paths: [], minMemMi: 1, kind: 'cmd' },
   'curlimages/curl': { port: null, paths: [], minMemMi: 2, kind: 'cmd' },
@@ -400,6 +400,15 @@ export function simulate(objects, opts = {}) {
             continue;
           }
         }
+      }
+      const cacheMi = Number(env.CACHE_WARM_MB) || 0;
+      if (mode === 'server' && memLimit && cacheMi) {
+        const jo = String(env.JAVA_TOOL_OPTIONS || ''), x = jo.match(/-Xmx(\d+)([mMgG])/), pct = jo.match(/MaxRAMPercentage=(\d+(?:\.\d+)?)/);
+        const heapMi = x ? Number(x[1]) * (/g/i.test(x[2]) ? 1024 : 1) : ((memLimit / MI) * (pct ? Number(pct[1]) : 25)) / 100;
+        if (cacheMi + 20 > heapMi) {
+          result.logs.push(`[${c.name}] Exception in thread "warm-cache" java.lang.OutOfMemoryError: Java heap space   # heap ${Math.round(heapMi)}Mi, cache ${cacheMi}Mi`);
+          ev('Warning', 'Hint', objRef, `the ${cacheMi}Mi cache does not fit in a ${Math.round(heapMi)}Mi heap: one thread died, but the pod still looks healthy`);
+        } else result.logs.push(`[${c.name}] ledger: cache is warm (${cacheMi} MiB)`);
       }
       if (img.repo === 'devops-dojo/orders-api' && String(env.REQUIRE_DB_PASSWORD) === 'true' && !env.DB_PASSWORD) {
         anyCrash = true;

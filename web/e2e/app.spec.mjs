@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { open, typeInto, fillSolution } from './helpers.mjs';
 import { LESSONS } from '../src/content/generated.js';
+import { MODULES } from '../src/content/modules.js';
 
 const byId = Object.fromEntries(LESSONS.map((l) => [l.id, l]));
 const answerAll = async (page, l, wrong = false) => {
@@ -13,7 +14,8 @@ const eloOf = (xp) => `${800 + xp} Elo`;
 test('home renders the illustrated hero, openings and Elo; no errors', async ({ page }) => {
   const errors = await open(page);
   await expect(page.locator('.hero h1')).toContainText('one move at a time');
-  await expect(page.locator('.opening')).toHaveCount(12);
+  await expect(page.locator('.opening')).toHaveCount(MODULES.length);
+  await expect(page.locator('.openings.master .opening')).toHaveCount(1);
   await expect(page.locator('#nav a')).toHaveCount(5);
   await expect(page.locator('.rn')).toHaveText('Novice');
   await expect(page.locator('.xpn')).toHaveText(eloOf(0));
@@ -30,9 +32,9 @@ test('links from the old harbor version still land on the right pages', async ({
   await expect(page.locator('h1')).toContainText('Daily puzzle');
 });
 
-test('the board shows all 12 openings on a knight\'s tour and tapping one opens its lessons', async ({ page }) => {
+test('the board shows every opening on a knight\'s tour and tapping one opens its lessons', async ({ page }) => {
   const errors = await open(page, 'board');
-  await expect(page.locator('.b-med')).toHaveCount(12);
+  await expect(page.locator('.b-med')).toHaveCount(MODULES.length);
   await expect(page.locator('.b-med.cur')).toHaveAttribute('data-mod', 'basics');
   await page.locator('.b-med[data-mod="helm"]').click();
   await expect(page.locator('details.bmod[data-mod="helm"]')).toHaveAttribute('open', '');
@@ -174,6 +176,33 @@ test('incident lessons show time trouble; the boss is the endgame', async ({ pag
   await expect(page.locator('.trouble-banner svg')).toBeVisible();
   await page.goto(page.url().replace(/#.*/, '#incident-oom'));
   await expect(page.locator('.trouble-banner')).toContainText('Time trouble');
+  expect(errors).toEqual([]);
+});
+
+test('master game: predictions lock, reveal and survive a reload; explaining unlocks the model answers', async ({ page }) => {
+  const l = byId['memory-500mb'];
+  const errors = await open(page, l.id);
+  await expect(page.locator('.steps button')).toHaveCount(5);
+  await expect(page.locator('#ed .cm-content')).not.toContainText('apiVersion'); // a blank board
+  await expect(page.locator('[data-act=predict-show]')).toBeDisabled();
+  for (let i = 0; i < l.predict.length; i++) await page.locator(`input[name=pred${i}][value="0"]`).check();
+  await expect(page.locator('.predict .why')).toHaveCount(0); // no spoilers yet
+  await page.locator('[data-act=predict-show]').click();
+  await expect(page.locator('.predict .why')).toHaveCount(l.predict.length);
+  await expect(page.locator('.predict .q.right')).toHaveCount(l.predict.filter((q) => q.answer === 0).length);
+  await expect(page.locator('[data-act=explain-show]')).toBeDisabled();
+  await page.locator('[data-act=talk]').click();
+  await expect(page.locator('#talk')).toContainText(/2:00|1:5/);
+  await page.locator('#explain').fill('Budget first, then bound every queue.');
+  await page.locator('[data-act=explain-show]').click();
+  await expect(page.locator('.answers article')).toHaveCount(2);
+  await page.locator('[data-rub="0"]').check();
+  await page.locator('[data-rub="2"]').check();
+  await expect(page.locator('#score')).toHaveText(`2/${l.explain.rubric.length}`);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#explain')).toHaveValue('Budget first, then bound every queue.');
+  await expect(page.locator('#score')).toHaveText(`2/${l.explain.rubric.length}`);
+  await expect(page.locator('.predict .why')).toHaveCount(l.predict.length);
   expect(errors).toEqual([]);
 });
 

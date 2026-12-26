@@ -1,0 +1,2 @@
+# A blank board. Write the Deployment and the Service from memory.
+# Stuck on a field? Ask the cluster: kubectl explain deployment.spec.template.spec.containers

@@ -30,7 +30,7 @@ jobs:
           version: v3.16.4
       - uses: helm/kind-action@v1
         with:
-          version: v0.27.0
+          version: v0.33.0
           cluster_name: dojo
           config: lab/kind/cluster.yaml
           wait: 120s
@@ -43,7 +43,10 @@ jobs:
           for d in lessons/*/solution; do L=$(basename "$(dirname "$d")"); DIR=$d bash scripts/lesson.sh check "$L" >/dev/null || { DIR=$d bash scripts/lesson.sh check "$L"; exit 1; }; done
       - name: Apply + verify every solution
         run: scripts/all-solutions.sh
-      - name: Argo CD + Argo Rollouts lessons
+      - name: Broken versions really fail on a real cluster
+        run: |
+          for f in lessons/*/broken.sh; do L=$(basename "$(dirname "$f")"); echo "::group::$L"; bash scripts/lesson.sh broken "$L"; bash scripts/lesson.sh clean "$L" >/dev/null 2>&1; echo "::endgroup::"; done
+      - name: Argo Rollouts lesson (a real canary, step by step)
         if: github.event_name != 'pull_request'
         run: |
           make argo-rollouts
@@ -62,7 +65,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: helm/kind-action@v1
         with:
-          version: v0.27.0
+          version: v0.33.0
           cluster_name: dojo
           config: lab/kind/cluster.yaml
           wait: 120s

@@ -8,9 +8,10 @@ The whole site is an illustrated **chess world** in Anthropic's orange, black an
 
 | In the course | In the chess world |
 |---|---|
-| The course map | **The Board**: the 12 modules sit on a knight's tour across a chessboard; filled medallions are mastered, your orange king marks where you are, and a dotted trail shows the way ahead |
+| The course map | **The Board**: the modules sit on a knight's tour across a chessboard; filled medallions are mastered, your orange king marks where you are, and a dotted trail shows the way ahead |
 | Modules | **Openings** |
 | Hands-on, concept, debug lessons | **Puzzles**, **Studies**, **Blunder checks** |
+| Senior and staff labs | **Master games**: predict, learn, write, run and break, explain |
 | Incident Day / the boss lesson | **Time trouble** / **the Endgame** |
 | XP and ranks | An **Elo rating** (everyone starts at 800) and titles: Novice → Club Player → Expert → Candidate Master → FIDE Master → International Master → **Grandmaster** |
 | Daily goal | **Daily puzzle**: pick Blitz, Rapid or Classical |
@@ -20,9 +21,10 @@ The whole site is an illustrated **chess world** in Anthropic's orange, black an
 
 All artwork is hand-drawn **SVG** in code ([`web/src/app/art.js`](web/src/app/art.js)): the chess pieces, the hero board under a rising sun, the board map, the time-trouble clock, the endgame and the trophy. Every drawing takes its colors from the theme, and the whole site is one ~1 MB file with no image downloads.
 
-- **54 lessons in 12 openings**, starting with **Zero to Cluster**: computers, containers, images, nodes, clusters, Pods, ReplicaSets, Deployments, Services, ConfigMaps, namespaces and labels, explained from nothing with diagrams.
+- **56 lessons in 13 openings**, starting with **Zero to Cluster**: computers, containers, images, nodes, clusters, Pods, ReplicaSets, Deployments, Services, ConfigMaps, namespaces and labels, explained from nothing with diagrams.
 - **A cluster simulator that talks like a real one.** Your YAML goes to a simulated 3-node KIND cluster that answers with real API-server errors, pod statuses (`CreateContainerConfigError`, `ImagePullBackOff`, `OOMKilled`, `Pending`…), events, endpoints and `curl` through ingress-nginx. Helm renders with a Go-template engine checked object-by-object against real `helm template` in CI; Terraform produces a plan.
-- **Optional real cluster.** Every lesson also lives in [`lab/`](lab/) with `make start / check / apply / verify` on your own KIND cluster.
+- **Master games for senior engineers.** Predict the result, write from a blank file, run it on a real KIND cluster, break it, then explain it against a senior and a staff answer. The approach is inspired by Kelsey Hightower's [Kubernetes the Hard Way](https://github.com/kelseyhightower/kubernetes-the-hard-way); all text and code here are original.
+- **Real cluster.** Every hands-on lesson also lives in [`lab/`](lab/) with `make start / check / apply / verify` on your own KIND cluster. `make broken` runs a failing version, so you see the real failure and not a simulated one.
 - **Laptop and phone.** Both are first-class and tested (desktop + Pixel-class viewport).
 - Progress saves automatically: to your account in the Claude-hosted copy, in the browser on GitHub Pages (with export/import). Progress from the earlier harbor version carries over.
 
@@ -30,8 +32,8 @@ All artwork is hand-drawn **SVG** in code ([`web/src/app/art.js`](web/src/app/ar
 
 | | Language | Shape | Used for |
 |---|---|---|---|
-| [`orders-api`](lab/apps/orders-api) | Go (stdlib) | stateless HTTP API: `/healthz`, `/readyz`, `/metrics`, graceful SIGTERM drain | Pods, Deployments, config, Services, Ingress, Helm, Terraform |
-| [`ledger`](lab/apps/ledger) | Java 21 (no deps) | `server`: stateful append-only log on `/data`. `report`: batch job | StatefulSets, PVCs, Jobs, CronJobs, JVM memory incidents |
+| [`orders-api`](lab/apps/orders-api) | Go (stdlib) | stateless HTTP API: `/healthz`, `/readyz`, `/metrics`, graceful SIGTERM drain. With `LAB_SWITCHES=true` it can leak memory, burn CPU or answer slowly on request. `orders-api load` is a small load generator | Pods, Deployments, config, Services, Ingress, Helm, Terraform |
+| [`ledger`](lab/apps/ledger) | Java 21 (no deps) | `server`: stateful append-only log on `/data`, plus `/export` and `/events` for the memory labs. `report`: batch job | StatefulSets, PVCs, Jobs, CronJobs, JVM memory incidents |
 
 ## Curriculum
 
@@ -49,6 +51,7 @@ All artwork is hand-drawn **SVG** in code ([`web/src/app/art.js`](web/src/app/ar
 | **Terraform & Add-ons** | Terraform basics & a KIND cluster as code · Cluster add-ons with helm_release · Variables, validation & per-environment tfvars · Modules & for_each over environments · State, drift & team workflows _(quiz)_ |
 | **Dev → Test → Prod** | A dev → test → prod promotion pipeline · GitOps with Argo CD · Canary releases with Argo Rollouts |
 | **Incident Day** | Incident: ledger restarts every few minutes _(debug)_ · Incident: ImagePullBackOff after a 'harmless' change _(debug)_ · Incident: new release stuck in Pending _(debug)_ · Boss fight: full outage on orders.localtest.me _(boss)_ |
+| **The Hard Way** | A container limit, by hand _(master game)_ · Keep it under 500 MB _(master game)_ |
 
 ## Quick start
 
@@ -81,7 +84,7 @@ scripts/            build (single-file HTML), gen-lab (exports lessons to lab/),
 lab/                apps, KIND config, Makefile, generated lessons, reference Helm chart, Terraform stack
 ```
 
-A lesson is a folder: `lesson.md` (frontmatter + theory + `## Task`), `starter/` and `solution/` files, and `checks.js`. Checks are small functions over the parsed objects, the simulated cluster, the rendered chart or the Terraform plan. To add a lesson, add a folder and run `npm test`.
+A lesson is a folder: `lesson.md` (frontmatter + theory + `## Task`, and optionally `## Over the board` with real-cluster commands), `starter/` and `solution/` files, an optional `broken/` folder that must fail on a real cluster, and `checks.js`. Master games also export `predict` and `explain` from `checks.js`. Checks are small functions over the parsed objects, the simulated cluster, the rendered chart or the Terraform plan. To add a lesson, add a folder and run `npm test`.
 
 ## Testing (what "highly tested" means here)
 

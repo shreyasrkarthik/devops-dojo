@@ -25,6 +25,8 @@ spec:
         - pause: {}              # wait for a human: kubectl argo rollouts promote orders-api
         # after the last step → 100%
 ```
+**The first deploy skips every step.** With no older version to compare against, Argo Rollouts goes straight to 100%. You only see a canary on the *second* version. (This surprises almost everyone.)
+
 #### Day-2 commands
 ```bash
 kubectl argo rollouts get rollout orders-api --watch
@@ -38,3 +40,33 @@ Without a traffic router (Istio, NGINX, ALB…), weights are approximated with *
 
 ## Task
 Convert the Deployment into an Argo `Rollout` named `orders-api` (5 replicas, `revisionHistoryLimit: 3`) with canary steps: **20% → pause 60s → 50% → manual pause (no duration)**. Keep the pod template and the Service unchanged.
+
+## Over the board
+You need `make argo-rollouts` once, and the [kubectl plugin](https://argo-rollouts.readthedocs.io/en/stable/installation/#kubectl-plugin-installation).
+
+**1. Start the canary.** `make apply` first deploys version **1.0.0** as the stable version. Then it applies your file, which asks for **1.1.0**. That second step is the canary:
+```bash
+make apply L=38-argo-rollouts-canary
+kubectl argo rollouts -n dojo-argo-rollouts-canary get rollout orders-api --watch
+```
+You should see 1 new pod and 4 old ones, then a 60 second pause, then 3 new and 2 old, then a pause with no end.
+
+**2. Look at who answers.** With no traffic router, the split is only a pod count:
+```bash
+kubectl -n dojo-argo-rollouts-canary get pods -L rollouts-pod-template-hash
+```
+
+**3. Choose your ending.** Do both, one after the other (`make clean` in between):
+```bash
+kubectl argo rollouts -n dojo-argo-rollouts-canary promote orders-api   # go to 100%
+kubectl argo rollouts -n dojo-argo-rollouts-canary abort orders-api     # back to 1.0.0
+```
+After an abort the Rollout shows **Degraded** on purpose: the cluster runs 1.0.0, but your file still asks for 1.1.0. To make it healthy, put the old image back in Git.
+
+**4. Restart without a release.** This is what a "rolling restart" automation really calls:
+```bash
+kubectl argo rollouts -n dojo-argo-rollouts-canary restart orders-api
+```
+Watch the pods. Does it make a new revision? Does it follow the canary steps?
+
+Run `make verify` while the canary is still in its first pause, right after `make apply`. It checks 1 new pod, then 3, then promotes for you.

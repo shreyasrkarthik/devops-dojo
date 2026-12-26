@@ -9,7 +9,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func envFrom(m map[string]string) func(string) (string, bool) {
@@ -136,5 +138,71 @@ func TestMetrics(t *testing.T) {
 	h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/metrics", nil))
 	if !strings.Contains(rr.Body.String(), "orders_http_requests_total 2") {
 		t.Fatalf("metrics: %s", rr.Body.String())
+	}
+}
+
+func post(h http.Handler, path string) int {
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, path, nil))
+	return rr.Code
+}
+
+func TestLabSwitchesAreOffByDefault(t *testing.T) {
+	h := newTestServer(t, nil).Routes()
+	for _, p := range []string{"/lab/leak", "/lab/free", "/lab/burn", "/lab/slow"} {
+		if code := post(h, p); code != 404 {
+			t.Errorf("%s without LAB_SWITCHES = %d, want 404", p, code)
+		}
+	}
+}
+
+func TestLabSwitches(t *testing.T) {
+	s := newTestServer(t, map[string]string{"LAB_SWITCHES": "true"})
+	h := s.Routes()
+	if code, _ := get(t, h, "/lab/leak?mb=1"); code != 405 {
+		t.Fatalf("GET /lab/leak = %d, want 405", code)
+	}
+	if code := post(h, "/lab/leak?mb=2"); code != 200 || len(s.lab.leaked) != 1 || len(s.lab.leaked[0]) != 2<<20 {
+		t.Fatalf("leak did not keep 2 MiB (code %d)", code)
+	}
+	if post(h, "/lab/free"); s.lab.leaked != nil {
+		t.Fatal("free did not drop the memory")
+	}
+	start := time.Now()
+	if code, body := get(t, h, "/lab/burn?ms=20"); code != 200 || body["hashes"].(float64) < 1 || time.Since(start) < 20*time.Millisecond {
+		t.Fatalf("burn = %d %v", code, body)
+	}
+	start = time.Now()
+	if code, _ := get(t, h, "/lab/slow?ms=30"); code != 200 || time.Since(start) < 30*time.Millisecond {
+		t.Fatalf("slow returned too early (%d)", code)
+	}
+}
+
+func TestQueryIntStaysInRange(t *testing.T) {
+	for q, want := range map[string]int{"?ms=7": 7, "?ms=-5": 0, "?ms=999999": 100, "?ms=abc": 25, "": 25} {
+		if got := queryInt(httptest.NewRequest(http.MethodGet, "/"+q, nil), "ms", 25, 100); got != want {
+			t.Errorf("queryInt(%q) = %d, want %d", q, got, want)
+		}
+	}
+}
+
+func TestLoadCountsAnswers(t *testing.T) {
+	var n atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if n.Add(1)%2 == 0 {
+			w.WriteHeader(http.StatusTooManyRequests)
+		}
+	}))
+	defer srv.Close()
+	var out strings.Builder
+	if code := runLoad([]string{"-url", srv.URL, "-rps", "50", "-duration", "300ms"}, &out); code != 0 {
+		t.Fatalf("exit %d: %s", code, out.String())
+	}
+	last := strings.TrimSpace(out.String()[strings.LastIndex(strings.TrimSpace(out.String()), "\n")+1:])
+	if !strings.HasPrefix(last, "total") || strings.Contains(last, "ok=0 ") || strings.Contains(last, "429=0 ") {
+		t.Fatalf("unexpected summary: %s", last)
+	}
+	if code := runLoad([]string{"-rps", "5"}, io.Discard); code != 2 {
+		t.Fatalf("missing -url should exit 2, got %d", code)
 	}
 }

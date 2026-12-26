@@ -23,6 +23,7 @@ const RULES = [
 
 export function pilotIntro(lesson) {
   if (lesson.quiz) return 'Read it top to bottom. The checkpoint questions come straight from the bold ideas. If you miss one, the explanation tells you why.';
+  if (lesson.type === 'master') return 'No starter to lean on this time. Commit your predictions first, then write one piece, run the checks, and add the next piece.';
   if (lesson.type === 'boss') return 'Time trouble. Several things are broken at once. Fix the first error you see, run again, and repeat. Change one thing at a time.';
   if (lesson.type === 'debug') return 'Don\'t fix blindly. Press Run on the broken files first, find the FIRST error, and fix only that.';
   return 'Start by pressing Run on the starter files. The checks and the simulated cluster show you what\'s missing before you write a line.';

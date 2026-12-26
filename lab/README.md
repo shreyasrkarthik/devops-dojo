@@ -3,12 +3,12 @@
 The same lessons as the web app, as files, so you can run them against a **real** Kubernetes cluster in Docker (KIND).
 
 ## Prerequisites
-Docker, [kind](https://kind.sigs.k8s.io/) ≥ 0.27, kubectl, helm ≥ 3.14, node ≥ 20 (for offline checks). Terraform ≥ 1.6 for module 9. Check with `make prereqs`.
+Docker, [kind](https://kind.sigs.k8s.io/) ≥ 0.33, kubectl, helm ≥ 3.14, node ≥ 20 (for offline checks). Terraform ≥ 1.6 for module 9. Check with `make prereqs`.
 
 ## One-time setup
 ```bash
 make cluster     # creates kind cluster "dojo": 1 control-plane + 2 workers
-                 # installs ingress-nginx 4.12.0 + metrics-server 3.12.2 (scripts/addons.sh)
+                 # installs ingress-nginx 4.15.1 + metrics-server 3.14.0 (scripts/addons.sh)
                  # builds devops-dojo/orders-api:{1.0.0,1.1.0} and devops-dojo/ledger:1.0.0 and loads them into the nodes
 ```
 Ports 80/443 on your machine are mapped to ingress-nginx, so `curl -H 'Host: orders.localtest.me' http://localhost/` works. (`*.localtest.me` resolves to 127.0.0.1.)
@@ -25,6 +25,12 @@ make clean  L=13-services
 make solution L=13-services    # apply + verify the reference solution
 ```
 In the web app, **"Copy my current files as a script"** writes your editor files into `work/` for you.
+
+Some lessons can also fail for real: `make broken L=39-incident-oom` or `make broken L=44-memory-500mb`. They run in their own namespace, and `make clean` removes both.
+
+**Upgrading from an older cluster?** The node image, the add-ons and both apps changed, so recreate it once: `make down && make cluster`.
+
+**Kubernetes 1.37 needs cgroup v2.** `make prereqs` tells you if your Docker has it. Current Docker Desktop does.
 
 Extras: `make argocd` (lesson 37) and `make argo-rollouts` (lesson 38).
 

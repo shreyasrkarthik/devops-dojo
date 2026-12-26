@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { open } from './helpers.mjs';
+import { MODULES } from '../src/content/modules.js';
 
 const noOverflow = async (page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
 
@@ -27,6 +28,15 @@ test('mobile: lesson panes switch, run works, Your Second signals a hint without
   expect(errors).toEqual([]);
 });
 
+test('mobile: a master game fits the screen on every step', async ({ page }) => {
+  const errors = await open(page, 'memory-500mb');
+  await noOverflow(page);
+  await page.locator('.steps [data-step="5"]').click();
+  await expect(page.locator('#explain')).toBeInViewport({ timeout: 5000 });
+  await noOverflow(page);
+  expect(errors).toEqual([]);
+});
+
 test('mobile: lesson drawer opens and closes', async ({ page }) => {
   await open(page, 'nodes');
   await page.locator('[data-act=drawer]').first().click();
@@ -35,9 +45,9 @@ test('mobile: lesson drawer opens and closes', async ({ page }) => {
   await expect(page.locator('.learn h1')).toContainText('cluster');
 });
 
-test('mobile: the board fits the screen, shows all 12 openings, and a tap jumps to its lessons', async ({ page }) => {
+test('mobile: the board fits the screen, shows every opening, and a tap jumps to its lessons', async ({ page }) => {
   await open(page, 'board');
-  await expect(page.locator('.b-med')).toHaveCount(12);
+  await expect(page.locator('.b-med')).toHaveCount(MODULES.length);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   const vw = page.viewportSize().width;
   const box = await page.locator('.board-map svg').boundingBox();

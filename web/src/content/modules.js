@@ -11,4 +11,5 @@ export const MODULES = [
   { id: 'terraform', title: 'Terraform & Add-ons', icon: '◇', blurb: 'Providers, cluster add-ons, variables, modules and state.' },
   { id: 'environments', title: 'Dev → Test → Prod', icon: '⇶', blurb: 'Promotion pipelines, GitOps with Argo CD, canary releases.' },
   { id: 'incidents', title: 'Incident Day', icon: '⚑', blurb: 'Broken clusters. Read the signals, find the cause, fix it.' },
+  { id: 'hardway', title: 'The Hard Way', icon: '♜', track: 'master', blurb: 'For senior engineers. Predict, write from a blank file, run it on a real cluster, break it, then explain it.' },
 ];

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Generates the lab kit from the same lesson sources the web app uses:
-//   lab/lessons/<dir>/{README.md, starter/, solution/, apply.sh, verify.sh, clean.sh, needs}
+//   lab/lessons/<dir>/{README.md, starter/, solution/, broken/, apply.sh, verify.sh, broken.sh, clean.sh, needs}
 //   lab/charts/orders-api   (reference chart = Helm lesson 29 solution)
 //   lab/terraform           (reference stack = Terraform lesson 34 solution)
 //   lab/tools/grade.mjs     (offline grader, bundled)
@@ -25,20 +25,32 @@ set -euo pipefail
 : "\${DIR:?set DIR to the folder with your files}"
 export NS="\${NS:-dojo-${l.id}}"
 `;
+const readme = (l) => {
+  const out = [`# ${l.title}`, `> ${l.summary || ''}`];
+  if (l.predict) out.push('## 1. Predict', 'Write your answers down before you run anything.', l.predict.map((p, i) => `${i + 1}. ${p.q}\n${p.options.map((o) => `   - ${o}`).join('\n')}`).join('\n'));
+  out.push(l.theory, '## Task', l.task, `Check your work offline: \`make check L=${l.dir}\`${l.local ? `, then \`make apply L=${l.dir} && make verify L=${l.dir}\`` : ''}.`);
+  if (l.local?.broken) out.push(`See it fail first: \`make broken L=${l.dir}\`.`);
+  if (l.board) out.push('## Over the board', l.board);
+  if (l.explain) out.push('## Explain it', `**${l.explain.question}** Say your answer out loud in two minutes. The model answers and the scorecard are on the website.`);
+  return out.join('\n\n') + '\n';
+};
 for (const l of LESSONS) {
   const d = path.join(lab, 'lessons', l.dir);
-  write(path.join(d, 'README.md'), `# ${l.title}\n\n> ${l.summary || ''}\n\n${l.theory}\n\n## Task\n\n${l.task}\n\nCheck your work offline: \`make check L=${l.dir}\`${l.local ? `, then \`make apply L=${l.dir} && make verify L=${l.dir}\`` : ''}.\n`);
+  write(path.join(d, 'README.md'), readme(l));
   if (l.quiz) continue;
   writeTree(path.join(d, 'starter'), l.files);
   writeTree(path.join(d, 'solution'), l.solution);
+  if (l.broken) writeTree(path.join(d, 'broken'), l.broken);
   if (!l.local) continue;
   const needs = [...(l.local.needs || []), ...(l.local.terraform ? ['terraform'] : [])];
   if (needs.length) write(path.join(d, 'needs'), needs.join(' ') + '\n');
   const nsLine = l.local.terraform ? '' : 'kubectl create namespace "$NS" --dry-run=client -o yaml | kubectl apply -f - >/dev/null\n';
   write(path.join(d, 'apply.sh'), header(l) + nsLine + l.local.apply.map((x) => `echo "+ ${x.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"\n${x}`).join('\n') + '\n', 0o755);
   write(path.join(d, 'verify.sh'), header(l) + l.local.verify.join('\n') + '\n', 0o755);
+  // `make broken`: the failing manifests in their own namespace; succeeds only if they really fail.
+  if (l.local.broken) write(path.join(d, 'broken.sh'), header(l).replace(/export NS=.*\n/, `export NS="dojo-${l.id}-broken"\n`) + nsLine + 'kubectl apply -n "$NS" -f "$DIR"\n' + l.local.broken.join('\n') + '\n', 0o755);
   const clean = l.local.clean || (l.local.terraform ? ['rm -rf "$DIR/.terraform" "$DIR/.terraform.lock.hcl"'] : [`kubectl delete namespace "$NS" --ignore-not-found --timeout=180s`, ...(l.local.ownsNamespace ? [`kubectl delete namespace ${l.local.ownsNamespace} --ignore-not-found --timeout=180s`] : [])]);
-  write(path.join(d, 'clean.sh'), header(l).replace(': "${DIR:?set DIR to the folder with your files}"\n', 'DIR="${DIR:-$(dirname "$0")/work}"\n') + clean.join('\n') + '\n', 0o755);
+  write(path.join(d, 'clean.sh'), header(l).replace(': "${DIR:?set DIR to the folder with your files}"\n', 'DIR="${DIR:-$(dirname "$0")/work}"\n') + [...clean, ...(l.local.broken ? [`kubectl delete namespace dojo-${l.id}-broken --ignore-not-found --timeout=180s`] : [])].join('\n') + '\n', 0o755);
 }
 
 // reference chart + terraform stack

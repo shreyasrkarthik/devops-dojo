@@ -49,6 +49,21 @@ public final class LedgerTest {
         try { new Ledger(ro, "x"); } catch (Exception ex) { failed = true; }
         check(failed || "root".equals(System.getProperty("user.name")), "fails fast on a read-only data dir");
 
+        java.io.ByteArrayOutputStream streamed = new java.io.ByteArrayOutputStream();
+        Export.stream(1000, streamed);
+        check(java.util.Arrays.equals(Export.buffer(1000), streamed.toByteArray()), "both export modes send the same bytes");
+
+        Intake bounded = new Intake(2, 0);
+        check(bounded.offer(new byte[1]) && bounded.offer(new byte[1]) && !bounded.offer(new byte[1]) && bounded.depth() == 2, "a bounded queue refuses the third event");
+        Intake unbounded = new Intake(0, 0);
+        for (int i = 0; i < 10_000; i++) unbounded.offer(new byte[1]);
+        check(unbounded.depth() == 10_000, "an unbounded queue takes everything");
+
+        check(none.exportMode.equals("buffer") && none.queueLimit == 0 && none.workers == 8 && none.cacheWarmMb == 0, "memory settings have the inherited defaults");
+        boolean badMode = false;
+        try { Settings.load(Map.of("EXPORT_MODE", "zip")); } catch (IllegalArgumentException ex) { badMode = true; }
+        check(badMode, "rejects an unknown EXPORT_MODE");
+
         System.out.println(failures == 0 ? "ALL PASSED" : failures + " FAILED");
         System.exit(failures == 0 ? 0 : 1);
     }

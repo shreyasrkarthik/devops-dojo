@@ -182,6 +182,7 @@ export function badges({ lessons, modules, progress, game }) {
     { id: 'storm', name: 'Out of time trouble', desc: 'Pass any Incident Day lesson', earned: lessons.some((l) => l.module === 'incidents' && passed(l.id)), mark: '!!' },
     { id: 'helm', name: 'Queen\'s Gambit', desc: 'Finish the Helm module', earned: modDone('helm'), mark: '!!' },
     { id: 'terraform', name: 'Castled', desc: 'Finish the Terraform module', earned: modDone('terraform'), mark: '!!' },
+    { id: 'hardway', name: 'Endgame technique', desc: 'Finish The Hard Way', earned: modDone('hardway'), mark: '!!' },
     { id: 'clean', name: 'No engine needed', desc: 'Pass 10 lessons without seeing a solution', earned: lessons.filter((l) => passed(l.id) && !progress.lessons[l.id]?.revealed).length >= 10, mark: '!!' },
     { id: 'week', name: 'Unbeaten week', desc: 'Practice 7 days in a row', earned: streak(progress.days) >= 7, mark: '!' },
     { id: 'crates', name: 'Prize collector', desc: 'Open 10 prize envelopes', earned: (game.opened || 0) >= 10, mark: '!' },

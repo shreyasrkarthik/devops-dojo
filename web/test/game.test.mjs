@@ -35,7 +35,7 @@ test("the course board is a legal knight's tour with one piece per module", () =
     const d = [Math.abs(TOUR[i][0] - TOUR[i - 1][0]), Math.abs(TOUR[i][1] - TOUR[i - 1][1])].sort().join();
     assert.equal(d, '1,2', `step ${i} is a knight move`);
   }
-  assert.equal(MODULE_PIECE.at(-1), 'king');
+  assert.equal(MODULE_PIECE[MODULES.findIndex((m) => m.id === 'incidents')], 'king');
 });
 test('first pass: xp, welcome crate; tailwind doubles; reveal halves', () => {
   const g = emptyGame();

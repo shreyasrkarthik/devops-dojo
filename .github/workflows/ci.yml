@@ -89,7 +89,7 @@ jobs:
       - name: kubeconform every solution manifest and rendered chart
         run: |
           node scripts/ci/export-manifests.mjs build/manifests
-          kubeconform -strict -summary -kubernetes-version 1.32.2 -ignore-missing-schemas \
+          kubeconform -strict -summary -kubernetes-version 1.37.0 -ignore-missing-schemas \
             -schema-location default \
             -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
             build/manifests

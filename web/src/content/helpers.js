@@ -90,3 +90,5 @@ export { K8s, get };
 /** Standard local commands */
 export const LOCAL_APPLY = ['kubectl apply -n "$NS" -f "$DIR"'];
 export const rollout = (kind, name, t = 180) => `kubectl -n "$NS" rollout status ${kind}/${name} --timeout=${t}s`;
+/** For `make broken`: succeeds once a pod with this label was really killed by the kernel for memory. */
+export const oomKilled = (label, tries = 60) => `ok=; for i in $(seq 1 ${tries}); do r=$(kubectl -n "$NS" get pods -l ${label} -o jsonpath="{range .items[*]}{.status.containerStatuses[0].state.terminated.reason} {.status.containerStatuses[0].lastState.terminated.reason} {end}"); case "$r" in *OOMKilled*) ok=1; break ;; esac; sleep 3; done; kubectl -n "$NS" get pods; [ -n "$ok" ] || { echo "nothing was OOMKilled"; exit 1; }; echo "OOMKilled, as promised"`;

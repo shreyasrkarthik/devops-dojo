@@ -4,7 +4,7 @@ CLUSTER ?= dojo
 L ?=
 export CLUSTER
 
-.PHONY: help prereqs cluster cluster-bare images addons argocd argo-rollouts start check apply verify solution clean all-solutions tf-up tf-down down
+.PHONY: help prereqs cluster cluster-bare images addons argocd argo-rollouts start check apply verify broken solution clean all-solutions tf-up tf-down down
 
 help: ## Show targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-15s\033[0m %s\n",$$1,$$2}'
@@ -12,6 +12,8 @@ help: ## Show targets
 
 prereqs: ## Check required tools
 	@for t in docker kind kubectl helm node; do command -v $$t >/dev/null && printf "  ✓ %s\n" $$t || printf "  ✗ %s (missing)\n" $$t; done
+	@v=$$(docker info --format '{{.CgroupVersion}}' 2>/dev/null); if [ "$$v" = 2 ]; then echo "  ✓ cgroup v2"; else echo "  ✗ Docker uses cgroup v$${v:-?}. Kubernetes 1.35 and newer needs v2 (update Docker Desktop, or your Linux distribution)"; fi
+	@k=$$(kind version 2>/dev/null | sed -E 's/.*v0\.([0-9]+).*/\1/'); if [ "$${k:-0}" -ge 33 ] 2>/dev/null; then echo "  ✓ kind is new enough"; else echo "  ✗ kind 0.33 or newer is needed for Kubernetes 1.37"; fi
 	@command -v terraform >/dev/null && echo "  ✓ terraform" || echo "  - terraform (only for the Terraform module)"
 
 cluster: cluster-bare images addons ## Create the KIND cluster with add-ons and app images
@@ -29,12 +31,12 @@ addons: ## Install ingress-nginx and metrics-server (helm)
 
 argocd: ## Install Argo CD (for the GitOps lesson)
 	kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f -
-	kubectl apply -n argocd --server-side -f https://raw.githubusercontent.com/argoproj/argo-cd/v2.13.3/manifests/install.yaml
+	kubectl apply -n argocd --server-side -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.7/manifests/install.yaml
 	kubectl -n argocd rollout status deploy/argocd-server --timeout=300s
 
 argo-rollouts: ## Install Argo Rollouts (for the canary lesson)
 	kubectl create namespace argo-rollouts --dry-run=client -o yaml | kubectl apply -f -
-	kubectl apply -n argo-rollouts -f https://github.com/argoproj/argo-rollouts/releases/download/v1.7.2/install.yaml
+	kubectl apply -n argo-rollouts --server-side -f https://github.com/argoproj/argo-rollouts/releases/download/v1.11.0/install.yaml
 	kubectl -n argo-rollouts rollout status deploy/argo-rollouts --timeout=300s
 
 start: ## Copy a lesson's starter files to lessons/$(L)/work
@@ -45,6 +47,8 @@ apply: ## Apply your work to the cluster
 	@scripts/lesson.sh apply $(L)
 verify: ## Verify your work on the real cluster
 	@scripts/lesson.sh verify $(L)
+broken: ## Run a lesson's failing version, so you can see the failure for real
+	@scripts/lesson.sh broken $(L)
 solution: ## Apply and verify the reference solution
 	@scripts/lesson.sh solution $(L)
 clean: ## Delete what the lesson created

@@ -13,7 +13,7 @@ const REPO = 'https://github.com/shreyasrkarthik/devops-dojo';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const byId = new Map(LESSONS.map((l, i) => [l.id, { ...l, index: i }]));
-const TYPE_LABEL = { code: 'Puzzle', debug: 'Blunder check', quiz: 'Quiz', concept: 'Study', boss: 'Endgame' };
+const TYPE_LABEL = { code: 'Puzzle', debug: 'Blunder check', quiz: 'Quiz', concept: 'Study', boss: 'Endgame', master: 'Master game' };
 const PAGES = ['home', 'board', 'puzzle', 'cabinet', 'scoresheet'];
 const ALIASES = { chart: 'board', orders: 'puzzle', hold: 'cabinet', logbook: 'scoresheet', port: 'home' }; // links from earlier versions
 marked.setOptions({ gfm: true });
@@ -35,6 +35,7 @@ const nextLesson = () => LESSONS.find((l) => !passed(l.id)) || LESSONS[LESSONS.l
 const modStats = (m) => { const ls = LESSONS.filter((l) => l.module === m.id); return { ls, done: ls.filter((l) => passed(l.id)).length }; };
 const bonusLeft = () => Math.max(0, (G().tailwindUntil || 0) - Date.now());
 const greeting = () => { const h = new Date().getHours(); return h < 5 ? 'Late night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
+const isMaster = (m) => m.track === 'master';
 const isTrouble = (l) => l.module === 'incidents';
 /** Today's chosen game, its progress and its plan of lessons (null if none chosen). */
 function dailyGame() {
@@ -47,7 +48,9 @@ function dailyGame() {
   return { ...goal, todayXp, won: !!ord.rewarded, plan: puzzlePlan({ lessons: LESSONS, progress: P(), goal: goal.goal, todayXp, today }) };
 }
 const moveRow = (l, done) => `<li class="${done ? 'solved' : ''}"><a href="#${l.id}"><span class="mv-ic">${done ? '✓' : ''}</span><span class="mv-t">${esc(l.title)}<small>${esc(MODULES.find((m) => m.id === l.module)?.title || '')} · ${TYPE_LABEL[l.type]}</small></span><em>${done ? `+${P().lessons[l.id]?.xpEarned ?? l.xp}` : `+${l.xp}`} Elo</em></a></li>`;
-const modPiece = (i, size, cls = '') => (MODULE_PIECE[i] === 'king' && i === MODULES.length - 1 ? pieceImg('king', size, 'ivory', cls) : pieceImg(MODULE_PIECE[i] || 'pawn', size, 'ivory', cls));
+const modPiece = (i, size, cls = '') => pieceImg(MODULE_PIECE[i] || 'pawn', size, 'ivory', cls);
+const COURSE = MODULES.filter((m) => !isMaster(m)), MASTER = MODULES.filter(isMaster);
+const MASTER_FIRST = LESSONS.find((l) => l.module === MASTER[0].id);
 
 // ---------------- theme (light / dark) ----------------
 // Follows the device setting until the player picks one with the header switch.
@@ -110,6 +113,16 @@ function renderDrawer() {
 const progressBar = (done, total) => `<span class="bar" aria-label="${done} of ${total} done"><i style="width:${total ? Math.round((done / total) * 100) : 0}%"></i></span>`;
 
 // ---------------- HOME ----------------
+function openingCard(m, nl) {
+  const i = MODULES.indexOf(m);
+  const { ls, done: d } = modStats(m);
+  const target = ls.find((l) => !passed(l.id)) || ls[0];
+  return `<a class="opening ${m.id === 'incidents' ? 'trouble' : ''} ${d === ls.length ? 'mastered' : ''} ${m.id === nl.module ? 'now' : ''}" href="#${target.id}">
+    <span class="op-piece">${modPiece(i, 72)}</span>
+    <span class="pn">${String(i + 1).padStart(2, '0')} · ${squareName(TOUR[i])}</span>
+    <h3>${esc(m.title)}</h3><p>${esc(m.blurb)}</p>
+    ${progressBar(d, ls.length)}<span class="pm">${d === ls.length ? 'Mastered' : d ? `${d}/${ls.length} · continue` : `${ls.length} ${isMaster(m) ? 'master games' : 'lessons'}`}</span></a>`;
+}
 function renderHome() {
   S.view = 'home'; S.lesson = null;
   document.body.dataset.view = 'home';
@@ -130,7 +143,7 @@ function renderHome() {
       <h1>Learn Kubernetes<br>one move at a time.</h1>
       <p class="sub">${LESSONS.length} lessons, from "what is a container?" to Helm, Terraform and real production incidents. You write the YAML; a simulated cluster answers like <code>kubectl</code>.</p>
       <div class="cta"><a class="btn big" href="#${nl.id}">${done ? 'Continue your game' : 'Play your first move'}</a><a class="btn ghost big" href="#board">See the board</a></div>
-      <p class="next">${done ? `Next move: <b>${esc(nl.title)}</b> · ${done}/${LESSONS.length} complete` : 'New here? Zero to Cluster assumes nothing.'}</p>
+      <p class="next">${done ? `Next move: <b>${esc(nl.title)}</b> · ${done}/${LESSONS.length} complete` : 'New here? Zero to Cluster assumes nothing.'}${passed(MASTER_FIRST.id) ? '' : ` Already senior? <a href="#${MASTER_FIRST.id}">Start with a master game</a>.`}</p>
     </div>
     ${scene('hero', 'hero-art', 'An orange chess king on a board under a rising sun, the black army waiting across it')}
   </section>
@@ -146,16 +159,18 @@ function renderHome() {
     <a class="card" href="#cabinet"><h3>${r.next ? 'Next title' : 'Your title'}</h3><p>${r.next ? `${esc(r.nextName)} at ${elo(r.next)}` : esc(r.name)}</p>${progressBar(r.pct, 100)}<small>${r.next ? `${r.next - xp} Elo to go` : 'The top of the ladder'}</small></a>
   </section>
   <section class="openings">
-    <header class="sec"><h2>The openings</h2><p>Twelve modules, played in order along a knight's tour. Each one ends when you've solved all its lessons.</p></header>
-    <div class="grid">${MODULES.map((m, i) => {
-      const { ls, done: d } = modStats(m);
-      const target = ls.find((l) => !passed(l.id)) || ls[0];
-      return `<a class="opening ${m.id === 'incidents' ? 'trouble' : ''} ${d === ls.length ? 'mastered' : ''} ${m.id === nl.module ? 'now' : ''}" href="#${target.id}">
-        <span class="op-piece">${modPiece(i, 72)}</span>
-        <span class="pn">${String(i + 1).padStart(2, '0')} · ${squareName(TOUR[i])}</span>
-        <h3>${esc(m.title)}</h3><p>${esc(m.blurb)}</p>
-        ${progressBar(d, ls.length)}<span class="pm">${d === ls.length ? 'Mastered' : d ? `${d}/${ls.length} · continue` : `${ls.length} lessons`}</span></a>`;
-    }).join('')}</div>
+    <header class="sec"><h2>The openings</h2><p>${COURSE.length} modules, played in order along a knight's tour. Each one ends when you've solved all its lessons.</p></header>
+    <div class="grid">${COURSE.map((m) => openingCard(m, nl)).join('')}</div>
+  </section>
+  <section class="openings master">
+    <header class="sec"><h2>Master games</h2><p>For engineers who already ship to Kubernetes. No fill-in-the-blanks: you predict, write from an empty file, run it on a real cluster, break it, and explain it like you would in a senior or staff interview. Play them in any order.</p></header>
+    <div class="grid">${MASTER.map((m) => openingCard(m, nl)).join('')}
+      <div class="setup"><h3>Set up your real board once</h3><p>Docker, <code>kind</code> 0.33+, <code>kubectl</code>, <code>helm</code> and Node 20+. About 8 GB of free memory is comfortable.</p>
+        <pre class="cmd"><code>git clone ${REPO}.git
+cd devops-dojo/lab
+make prereqs     # checks your tools
+make cluster     # 3 nodes in Docker</code></pre>
+        <p class="small muted">Inspired by Kelsey Hightower's <a href="https://github.com/kelseyhightower/kubernetes-the-hard-way">Kubernetes the Hard Way</a>: take the long route, so you know what each step does.</p></div></div>
   </section>
   <section class="how">
     <div><h3>Study the theory</h3><p>Nodes, pods, ReplicaSets, Services: explained plainly, from zero, before you touch YAML.</p></div>
@@ -301,8 +316,49 @@ function localPanel(l) {
 make cluster${extra.length ? `\nmake ${extra.join(' ')}` : ''}
 make start  L=${l.dir}
 make check  L=${l.dir}
-make apply  L=${l.dir} && make verify L=${l.dir}</code></pre>
+make apply  L=${l.dir} && make verify L=${l.dir}${l.local.broken ? `\nmake broken L=${l.dir}   # see the failure for real` : ''}</code></pre>
   <button class="btn small ghost" data-act="copy-script">Copy my files as a script</button>`;
+}
+
+// ---------------- MASTER GAMES (predict, learn, write, run and break, explain) ----------------
+const rec = (l) => P().lessons[l.id] || {};
+const stepHead = (n, title, sub) => `<header class="step-h"><span class="mn">${n}</span><div><h2>${title}</h2><p>${sub}</p></div></header>`;
+const stepRail = () => `<nav class="steps" aria-label="Steps of this game">${['Predict', 'Learn', 'Write', 'Run and break', 'Explain'].map((t, i) => `<button data-step="${i + 1}"><span>${i + 1}</span>${t}</button>`).join('')}</nav>`;
+function predictHtml(l) {
+  const { picks = {}, shown = false } = rec(l).predict || {};
+  const all = l.predict.every((_, i) => picks[i] !== undefined);
+  return `<section class="mstep predict" id="step1">${stepHead(1, 'Predict', 'Commit to an answer before you know. Being wrong here is what makes it stick.')}
+    ${l.predict.map((q, i) => `<fieldset class="q ${shown ? (picks[i] === q.answer ? 'right' : 'wrong') : ''}"><legend><span>${'abc'[i] || i + 1}</span><b>${inline(q.q)}</b></legend>
+      ${q.options.map((o, j) => `<label class="opt ${shown && j === q.answer ? 'ans' : ''}"><input type="radio" name="pred${i}" data-pred="${i}" value="${j}" ${picks[i] === j ? 'checked' : ''} ${shown ? 'disabled' : ''}><span>${inline(o)}</span></label>`).join('')}
+      ${shown ? `<div class="why">${picks[i] === q.answer ? '✓ ' : '✗ '}${md(q.explain)}</div>` : ''}</fieldset>`).join('')}
+    ${shown ? '<button class="link" data-act="predict-again">Hide the answers and predict again</button>' : `<p class="lock">${all ? 'Locked in. Run the lab, then come back and check yourself.' : 'Pick one answer for each.'}</p><button class="btn small ghost" data-act="predict-show" ${all ? '' : 'disabled'}>I ran it. Show what really happens</button>`}</section>`;
+}
+function explainHtml(l) {
+  const { text = '', shown = false, rubric = [] } = rec(l).explain || {};
+  const e = l.explain;
+  return `<section class="mstep explain" id="step5">${stepHead(5, 'Explain', 'If you can run it but not explain it, an interviewer sees no difference.')}
+    <blockquote class="iq">${inline(e.question)}</blockquote>
+    <p>Say your answer out loud for two minutes, then write the key points here. It stays in your browser.</p>
+    <div class="clockrow"><button class="btn small" data-act="talk">Start 2:00</button><span id="talk" role="timer" aria-live="off"></span></div>
+    <textarea id="explain" rows="6" placeholder="My answer, in short points">${esc(text)}</textarea>
+    ${shown ? `<div class="answers"><article><h3>A senior answer</h3><ul>${e.senior.map((x) => `<li>${inline(x)}</li>`).join('')}</ul></article>
+      <article class="staff"><h3>What a staff engineer adds</h3><ul>${e.staff.map((x) => `<li>${inline(x)}</li>`).join('')}</ul></article></div>
+      <h3 class="sc">Score yourself honestly <span id="score">${rubric.length}/${e.rubric.length}</span></h3>
+      <div class="rubric">${e.rubric.map((x, i) => `<label class="opt"><input type="checkbox" data-rub="${i}" ${rubric.includes(i) ? 'checked' : ''}><span>${inline(x)}</span></label>`).join('')}</div>`
+      : `<button class="btn small ghost" data-act="explain-show" ${text.trim() ? '' : 'disabled'}>Compare with a senior and a staff answer</button>`}</section>`;
+}
+const patchRec = (key, patch) => store.patchLesson(S.lesson.id, { [key]: { ...(rec(S.lesson)[key] || {}), ...patch } });
+const redraw = (id, html) => { const el = $(id); if (el) el.outerHTML = html(S.lesson); };
+function startTalk() {
+  clearInterval(S.talk);
+  const end = Date.now() + 120000;
+  const tick = () => {
+    const el = $('#talk'), left = Math.max(0, Math.round((end - Date.now()) / 1000));
+    if (!el) return clearInterval(S.talk);
+    el.textContent = left ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : "Time. Write down what you'd say better.";
+    if (!left) clearInterval(S.talk);
+  };
+  tick(); S.talk = setInterval(tick, 500);
 }
 
 function renderLesson(id) {
@@ -325,9 +381,13 @@ function renderLesson(id) {
       <div class="lbar"><button class="btn small ghost" data-act="drawer">☰ Lessons</button><span class="crumbs">Opening ${mi + 1} · ${esc(mod.title)} · move ${l.index + 1}/${LESSONS.length}</span><span id="dailyChip"></span></div>
       <h1>${esc(l.title)}</h1>
       <p class="meta"><span class="tag t-${l.type}">${TYPE_LABEL[l.type]}</span><span class="xpv">${l.xp} Elo</span>${st?.status === 'passed' ? `<span class="tag t-done">Solved · +${st.xpEarned ?? l.xp} Elo</span>` : ''}</p>
-      <div class="prose">${md(l.theory)}</div>
+      ${l.type === 'master' ? `${stepRail()}${predictHtml(l)}
+      <section class="mstep" id="step2">${stepHead(2, 'Learn', 'Just enough to make sense of what you are about to see.')}<div class="prose">${md(l.theory)}</div></section>
+      <section class="mstep task" id="step3">${stepHead(3, 'Write', 'From an empty file, by hand. The checks tell you what is missing.')}<div class="prose">${md(l.task)}</div></section>
+      <section class="mstep" id="step4">${stepHead(4, 'Run and break', 'On your own cluster. Type the commands, and look at each result before the next.')}<div class="prose">${md(l.board)}</div><details class="local"><summary>Set up, and the make shortcuts</summary>${localPanel(l)}</details></section>
+      ${explainHtml(l)}` : `<div class="prose">${md(l.theory)}</div>
       <section class="task"><h2>${l.quiz ? 'Quiz' : 'Your move'}</h2><div class="prose">${md(l.task)}</div></section>
-      ${l.quiz ? '' : `<details class="local"><summary>Play it on a real KIND cluster (optional)</summary>${localPanel(l)}</details>`}
+      ${l.quiz ? '' : `<details class="local"><summary>${l.board ? 'Play it on a real KIND cluster: watch it really happen' : 'Play it on a real KIND cluster (optional)'}</summary>${localPanel(l)}${l.board ? `<div class="prose">${md(l.board)}</div>` : ''}</details>`}`}
       <details class="logbook" ${G().notes?.[l.id] ? 'open' : ''}><summary>Scoresheet note for this lesson</summary><textarea id="note" rows="4" placeholder="What clicked? What tripped you up? (Markdown OK)">${esc(G().notes?.[l.id] || '')}</textarea></details>
       <nav class="pn">${prev ? `<a href="#${prev.id}">← ${esc(prev.title)}</a>` : '<span></span>'}${next ? `<a href="#${next.id}">${esc(next.title)} →</a>` : ''}</nav>
     </article>
@@ -460,7 +520,7 @@ function quizHtml(l) {
     ${l.quiz.map((q, i) => {
       const pick = S.quizPick[i];
       const show = S.quizChecked && pick !== undefined;
-      return `<fieldset class="q ${show ? (pick === q.answer ? 'right' : 'wrong') : ''}"><legend><span>${i + 1}</span> ${inline(q.q)}</legend>
+      return `<fieldset class="q ${show ? (pick === q.answer ? 'right' : 'wrong') : ''}"><legend><span>${i + 1}</span><b>${inline(q.q)}</b></legend>
         ${q.options.map((o, j) => `<label class="opt ${show && j === q.answer ? 'ans' : ''}"><input type="radio" name="q${i}" value="${j}" ${pick === j ? 'checked' : ''}><span>${inline(o)}</span></label>`).join('')}
         ${show ? `<div class="why">${pick === q.answer ? '✓ ' : '✗ '}${md(q.explain)}</div>` : ''}</fieldset>`;
     }).join('')}
@@ -610,6 +670,7 @@ document.addEventListener('click', (e) => {
   if (t.dataset.file) { S.activeFile = t.dataset.file; editor.show(S.activeFile); renderFileTabs(); if (S.result) editor.diagnose(S.result.errors || []); return; }
   if (t.dataset.otab) { S.outTab = t.dataset.otab; renderOut(); return; }
   if (t.dataset.pane && t.closest('.panes')) { setPane(t.dataset.pane); return; }
+  if (t.dataset.step) { $(`#step${t.dataset.step}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   if (t.dataset.order) {
     store.patchGame({ orders: { date: dayKey(), accepted: t.dataset.order, rewarded: false } });
     toast('Game on. Here are your moves.');
@@ -630,11 +691,34 @@ document.addEventListener('click', (e) => {
     case 'pilot-min': S.pilotMin = !$('#pilot')?.classList.contains('min'); $('#pilot')?.classList.toggle('min', S.pilotMin); break;
     case 'drawer': document.body.classList.toggle('drawer-open'); break;
     case 'theme': toggleTheme(); break;
+    case 'predict-show': patchRec('predict', { shown: true }); redraw('#step1', predictHtml); break;
+    case 'predict-again': patchRec('predict', { picks: {}, shown: false }); redraw('#step1', predictHtml); break;
+    case 'explain-show': patchRec('explain', { text: $('#explain').value, shown: true }); redraw('#step5', explainHtml); break;
+    case 'talk': startTalk(); break;
     default: break;
   }
   if (t.matches('#drawer a')) document.body.classList.remove('drawer-open');
 });
+document.addEventListener('change', (e) => {
+  const { pred, rub } = e.target.dataset || {};
+  if (!S.lesson || (pred === undefined && rub === undefined)) return;
+  if (pred !== undefined) {
+    patchRec('predict', { picks: { ...(rec(S.lesson).predict?.picks || {}), [pred]: Number(e.target.value) } });
+    if (S.lesson.predict.every((_, i) => rec(S.lesson).predict.picks[i] !== undefined)) { $('[data-act=predict-show]').disabled = false; $('.lock').textContent = 'Locked in. Run the lab, then come back and check yourself.'; }
+  } else {
+    const rubric = [...document.querySelectorAll('[data-rub]:checked')].map((x) => Number(x.dataset.rub));
+    patchRec('explain', { rubric });
+    $('#score').textContent = `${rubric.length}/${S.lesson.explain.rubric.length}`;
+  }
+});
 document.addEventListener('input', (e) => {
+  if (e.target.id === 'explain' && S.lesson) {
+    const b = $('[data-act=explain-show]'); if (b) b.disabled = !e.target.value.trim();
+    clearTimeout(S.explainTimer);
+    const id = S.lesson.id, text = e.target.value;
+    S.explainTimer = setTimeout(() => store.patchLesson(id, { explain: { ...(P().lessons[id]?.explain || {}), text } }), 700);
+    return;
+  }
   if (e.target.id !== 'note' || !S.lesson) return;
   clearTimeout(S.noteTimer);
   const id = S.lesson.id, val = e.target.value;

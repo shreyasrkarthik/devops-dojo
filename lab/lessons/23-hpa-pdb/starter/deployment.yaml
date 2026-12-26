@@ -14,4 +14,15 @@ spec:
         - name: app
           image: devops-dojo/orders-api:1.0.0
           ports: [{ name: http, containerPort: 8080 }]
+          env:
+            - name: LAB_SWITCHES       # turns on /lab/burn, so we can create real CPU load
+              value: "true"
           readinessProbe: { httpGet: { path: /readyz, port: http } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders-api
+spec:
+  selector: { app: orders-api }
+  ports: [{ name: http, port: 80, targetPort: http }]

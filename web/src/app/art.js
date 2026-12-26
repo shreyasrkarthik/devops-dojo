@@ -156,7 +156,7 @@ export function boardMap({ modules, current, tour, pieceFor }) {
       <g class="b-num"><circle cx="${x + 26}" cy="${y - 26}" r="12"/><text x="${x + 26}" y="${y - 21.5}">${i + 1}</text></g>
       <g class="b-tag"><rect x="${x - w / 2}" y="${y + 38}" width="${w}" height="24" rx="12"/><text x="${x}" y="${y + 54.5}">${label}</text></g></g>`;
   }).join('');
-  return `<svg class="boardmap" viewBox="0 0 ${N} ${N}" role="group" aria-label="The Board: a knight's tour of 12 openings">
+  return `<svg class="boardmap" viewBox="0 0 ${N} ${N}" role="group" aria-label="The Board: a knight's tour of ${modules.length} openings">
     <rect x="4" y="4" width="${N - 8}" height="${N - 8}" rx="22" class="b-frame"/>${sq}${coords}${trail}${meds}</svg>`;
 }
 
